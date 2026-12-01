@@ -21,7 +21,14 @@ from diagnostix._src.skill.categorical import (
     success_ratio,
 )
 from diagnostix._src.skill.collocation import TripleCollocation, triple_collocation
-from diagnostix._src.skill.comparison import DieboldMariano, diebold_mariano
+from diagnostix._src.skill.comparison import (
+    DieboldMariano,
+    HalfwidthTest,
+    SignTest,
+    diebold_mariano,
+    halfwidth_test,
+    sign_test,
+)
 from diagnostix._src.skill.ensemble import (
     SpreadSkill,
     crps,
@@ -66,6 +73,12 @@ from diagnostix._src.skill.ranks import (
     rank_uniformity,
     reliability,
 )
+from diagnostix._src.skill.significance import (
+    CorrelationTest,
+    adjust_pvalues,
+    correlation_test,
+    effective_sample_size,
+)
 from diagnostix._src.skill.spectral import (
     PSDScore,
     band_rmse,
@@ -81,22 +94,27 @@ from diagnostix._src.skill.structural import (
 
 __all__ = [
     "ContingencyTable",
+    "CorrelationTest",
     "DieboldMariano",
     "Discrimination",
+    "HalfwidthTest",
     "PSDScore",
     "PhaseShift",
     "ROC",
     "RankUniformity",
     "Reliability",
+    "SignTest",
     "SpreadSkill",
     "TripleCollocation",
     "accuracy",
+    "adjust_pvalues",
     "band_rmse",
     "bias",
     "brier_score",
     "calibration_ranks",
     "contingency_table",
     "correlation",
+    "correlation_test",
     "coverage",
     "critical_success_index",
     "crps",
@@ -105,6 +123,7 @@ __all__ = [
     "density_inversion_fraction",
     "diebold_mariano",
     "discrimination",
+    "effective_sample_size",
     "energy_score",
     "equitable_threat_score",
     "false_alarm_ratio",
@@ -112,6 +131,7 @@ __all__ = [
     "geostrophic_imbalance",
     "gerrity_score",
     "gradient_difference",
+    "halfwidth_test",
     "heidke_skill_score",
     "mae",
     "mape",
@@ -136,6 +156,7 @@ __all__ = [
     "rms_divergence",
     "rmse",
     "roc",
+    "sign_test",
     "smape",
     "spread_skill",
     "success_ratio",
