@@ -1318,6 +1318,191 @@ class TestQgBalanceResidual:
             qg_balance_residual(np.ones((6, 7)), np.ones((6, 7)), C_GRID, f0=1.0)
 
 
+SPHERE_C = gridax.SphericalCGrid2D.from_interior(
+    5, 4, (0.0, 50.0), (-30.0, 50.0), R=2.0
+)
+C_GRIDS = {"plane": C_GRID, "sphere": SPHERE_C}
+C_COLUMN = np.linspace(0.5, 1.5, C_GRID.shape[0])[:, None]
+INNER = (..., slice(1, -1), slice(1, -1))
+
+
+def c_coast(grid: Any) -> tuple[dict[str, np.ndarray], Any]:
+    """Two dry cells of a C-grid, its mask, and the wet points at T, U and V."""
+    wet = np.ones(grid.shape, dtype=bool)
+    wet[2:4, 3] = False
+    mask = gridax.Mask2D.from_grid(grid, wet)
+    return {at: np.asarray(mask.wet(at=at)) for at in "TUV"}, mask
+
+
+def of_c_imbalance(**options: Any) -> Callable[..., Any]:
+    def of(u: Any, v: Any, eta: Any) -> Any:
+        return geostrophic_imbalance(
+            u, v, eta, C_GRID, f=C_COLUMN, gravity=2.0, **options
+        )
+
+    return of
+
+
+class TestGeostrophicImbalanceOnACGrid:
+    def test_sesmax(self) -> None:
+        # sesmax-ocean eval.geostrophic_imbalance (jejjohnson/sesmax 66275b0,
+        # packages/sesmax-ocean/src/sesmax_ocean/_src/eval.py:143) on this state, run
+        # once in its own environment: an interior mean without weights and with
+        # 1e-30 added to the scale, which on a uniform grid are the areas and 0
+        u, v, eta = np.random.default_rng(140).standard_normal((3, *C_GRID.shape))
+        out = of_c_imbalance()(u, v, eta)
+        assert float(out) == pytest.approx(6.0708348956219815, rel=1e-12)
+        assert float(of_c_imbalance(weights=1.0)(u, v, eta)) == pytest.approx(
+            float(out), rel=1e-12
+        )
+
+    def test_a_geostrophic_flow(self) -> None:
+        # η = a x + b y with a uniform f: f v = g a and f u = −g b, at every face
+        x, y = np.meshgrid(C_GRID.coords("x"), C_GRID.coords("y"))
+        eta = 0.3 * x - 0.2 * y
+        u, v = np.full(C_GRID.shape, 2.0 * 0.2 / 0.5), np.full(C_GRID.shape, 1.2)
+
+        def of(u: Any, v: Any, eta: Any) -> Any:
+            return geostrophic_imbalance(u, v, eta, C_GRID, f=0.5, gravity=2.0)
+
+        assert float(of(u, v, eta)) == pytest.approx(0.0, abs=1e-13)
+        assert float(of(u, v, 0.0 * eta)) == pytest.approx(1.0, rel=1e-12)
+        assert float(of(-u, -v, eta)) == pytest.approx(2.0, rel=1e-12)
+
+    def test_the_formula(self) -> None:
+        u, v, eta = noise(141, 3, 2, *C_GRID.shape)
+        f = np.broadcast_to(C_COLUMN, C_GRID.shape)
+        turn_x, turn_y = (np.asarray(a) for a in gridax.coriolis(u, v, C_GRID, f=f))
+        slope_x, slope_y = (np.asarray(a) for a in gridax.gradient(eta, C_GRID))
+        r_x, r_y = turn_x - 2.0 * slope_x, turn_y - 2.0 * slope_y
+
+        def mean(x: Any, at: str) -> Any:
+            w = np.asarray(C_GRID.area(at=at))[INNER]
+            return np.sum(w * x[INNER] ** 2, axis=(-2, -1)) / np.sum(w)
+
+        left = mean(r_x, "U") + mean(r_y, "V")
+        scale = mean(turn_x, "U") + mean(turn_y, "V")
+        out = of_c_imbalance()(u, v, eta)
+        assert_matches_oracle(out, np.sqrt(left / scale), rtol=1e-12)
+
+    def test_a_coast(self) -> None:
+        wet, mask = c_coast(C_GRID)
+        u, v, eta = noise(142, 3, *C_GRID.shape)
+        out = of_c_imbalance(mask=mask)(u, v, eta)
+        for hole in (np.nan, 1e6):
+            dry = [
+                np.where(wet[at], a, hole)
+                for at, a in zip("UVT", (u, v, eta), strict=True)
+            ]
+            again = of_c_imbalance(mask=mask)(*dry)
+            assert_matches_oracle(again, out, rtol=1e-12)
+        dry = [
+            np.where(wet[at], a, np.nan)
+            for at, a in zip("UVT", (u, v, eta), strict=True)
+        ]
+        for which in range(3):
+
+            def of(x: Any, which: int = which) -> Any:
+                args = [x if i == which else a for i, a in enumerate(dry)]
+                return of_c_imbalance(mask=mask)(*args)
+
+            assert_finite_gradient(of, dry[which])
+        u[1, 1] = np.nan
+        assert np.isnan(of_c_imbalance(mask=mask)(u, v, eta))
+
+    def test_rest(self) -> None:
+        zero = np.zeros(C_GRID.shape)
+        assert np.isnan(of_c_imbalance()(zero, zero, noise(143, *C_GRID.shape)))
+
+    @pytest.mark.slow
+    def test_backends_and_precision(self) -> None:
+        def of(u: Any, v: Any, eta: Any, f: Any = C_COLUMN) -> Any:
+            return geostrophic_imbalance(u, v, eta, C_GRID, f=f, gravity=2.0)
+
+        u, v, eta = noise(144, 3, 2, *C_GRID.shape)
+        assert_backends_agree(of, u, v, eta, C_COLUMN, kinds=GRID_KINDS)
+        assert_traces(of, u[None], v[None], eta[None], C_COLUMN[None])
+        assert_refuses_dataarrays(of, u, v, eta, C_COLUMN)
+        assert_grad_matches_fd(lambda eta: of(u[0], v[0], eta), eta[0])
+        flat = np.ones(C_GRID.shape)
+        zero = np.zeros(C_GRID.shape)
+        assert_finite_gradient(lambda u: of(u, zero, flat), zero)
+
+    def test_errors(self) -> None:
+        # gridax.coriolis has no spherical C-grid
+        field = np.ones(SPHERE_C.shape)
+        with pytest.raises(ValidationError, match="'grid' must be"):
+            geostrophic_imbalance(field, field, field, SPHERE_C, f=1.0)
+        with pytest.raises(ValidationError, match="ends in"):
+            geostrophic_imbalance(field, field, field, C_GRID, f=1.0)
+
+
+def non_divergent(grid: Any, psi: Any) -> tuple[np.ndarray, np.ndarray]:
+    """u = −δᵧψ at U and v = δₓψ at V, from ψ at X, on a Cartesian C-grid."""
+    dy, dx = grid.spacing("y"), grid.spacing("x")
+    u = -np.diff(psi, axis=-2, prepend=0.0) / dy
+    v = np.diff(psi, axis=-1, prepend=0.0) / dx
+    return u, v
+
+
+@pytest.mark.parametrize("grid", C_GRIDS.values(), ids=C_GRIDS)
+class TestRmsDivergenceOnACGrid:
+    def test_a_non_divergent_flow(self, grid: Any) -> None:
+        if grid is C_GRID:
+            u, v = non_divergent(grid, noise(150, *grid.shape))
+        else:
+            # u of the latitude alone, along the circles of latitude
+            latitude = np.deg2rad(np.asarray(grid.coords("y")))[:, None]
+            u = np.broadcast_to(np.cos(latitude), grid.shape)
+            v = np.zeros(grid.shape)
+        assert float(rms_divergence(u, v, grid)) == pytest.approx(0.0, abs=1e-12)
+
+    def test_gridax(self, grid: Any) -> None:
+        u, v = noise(151, 2, 2, *grid.shape)
+        divergence = np.asarray(gridax.divergence(u, v, grid))[INNER]
+        area = np.asarray(grid.area(at="T"))[INNER]
+        expected = np.sqrt(np.sum(area * divergence**2, axis=(-2, -1)) / np.sum(area))
+        assert_matches_oracle(rms_divergence(u, v, grid), expected, rtol=1e-12)
+        plain = rms_divergence(u, v, grid, weights=1.0)
+        expected = np.sqrt(np.mean(divergence**2, axis=(-2, -1)))
+        assert_matches_oracle(plain, expected, rtol=1e-12)
+
+    def test_sesmax(self, grid: Any) -> None:
+        if grid is not C_GRID:
+            pytest.skip("sesmax-ocean runs on a Cartesian C-grid")
+        # sesmax-ocean eval.rms_divergence (jejjohnson/sesmax 66275b0, eval.py:59),
+        # run once on this state: an interior mean without weights
+        u, v = np.random.default_rng(140).standard_normal((3, *C_GRID.shape))[:2]
+        out = rms_divergence(u, v, C_GRID)
+        assert float(out) == pytest.approx(2.3810960263982874, rel=1e-12)
+
+    def test_a_coast(self, grid: Any) -> None:
+        wet, mask = c_coast(grid)
+        u, v = noise(152, 2, *grid.shape)
+        out = rms_divergence(u, v, grid, mask=mask)
+        dry_u, dry_v = np.where(wet["U"], u, np.nan), np.where(wet["V"], v, np.nan)
+        again = rms_divergence(dry_u, dry_v, grid, mask=mask)
+        assert_matches_oracle(again, out, rtol=1e-12)
+        assert_finite_gradient(
+            lambda u: rms_divergence(u, dry_v, grid, mask=mask), dry_u
+        )
+        u[1, 1] = np.nan
+        assert np.isnan(rms_divergence(u, v, grid, mask=mask))
+
+    @pytest.mark.slow
+    def test_backends_and_precision(self, grid: Any) -> None:
+        def of(u: Any, v: Any) -> Any:
+            return rms_divergence(u, v, grid)
+
+        u, v = noise(153, 2, 2, *grid.shape)
+        assert_backends_agree(of, u, v, kinds=GRID_KINDS)
+        assert_traces(of, u[None], v[None])
+        assert_refuses_dataarrays(of, u, v)
+        assert_grad_matches_fd(lambda u: of(u, v[0]), u[0])
+        zero = np.zeros(grid.shape)
+        assert_finite_gradient(lambda u: of(u, zero), zero)
+
+
 class TestDieboldMariano:
     @pytest.mark.parametrize("power", [1.0, 2.0, 3.0])
     def test_one_step_is_the_t_statistic(self, power: float) -> None:
