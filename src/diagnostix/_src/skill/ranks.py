@@ -19,6 +19,7 @@ from pipekit_array.arrays import (
 )
 
 from diagnostix._src.reduce import require_axis
+from diagnostix._src.skill.bins import edges_table, membership
 from diagnostix._src.skill.members import ensemble_inputs
 from diagnostix._src.skill.moments import Axis
 from diagnostix._typing import ArrayLike
@@ -334,10 +335,7 @@ def reliability(
         >>> out.observed_frequency, out.weight
         (array([0.5, 1. ]), array([2., 2.]))
     """
-    table = np.asarray(edges, dtype=np.float64)
-    if table.ndim != 1 or table.size < 2 or not (np.diff(table) > 0.0).all():
-        msg = f"'edges' must be 1-D and ascending, at least 2, got {edges!r}"
-        raise ValidationError(msg)
+    table = edges_table(edges)
     given = () if weights is None else (weights,)
     xp, (p, o, *w) = floating_inputs(probability, event, *given, params=(valid,))
     m = () if valid is None else (boolean_like(valid, p, xp),)
@@ -347,10 +345,7 @@ def reliability(
     if mask is not None:
         p, o = (xp.where(mask, a, xp.zeros_like(a)) for a in (p, o))
     p, o, used = (xp.reshape(a, (-1, 1)) for a in (p, o, used))
-    lower = constants_like(table[:-1], p, xp)
-    upper = constants_like(table[1:], p, xp)
-    last = constants_like(np.arange(table.size - 1) == table.size - 2, p, xp) > 0
-    member = (p >= lower) & ((p < upper) | (last & (p == upper)))
+    member = membership(p[:, 0], table, xp)
 
     def total(values: Any) -> Any:
         kept = xp.where(member, values, xp.zeros_like(values))
