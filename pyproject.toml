@@ -30,6 +30,9 @@ dependencies = [
     "pipekit-array[numpy,compat]>=0.2.0",
     # the core of pipekit-array, pinned below to the same tag
     "pipekit-ops>=0.3.0",
+    # the wavelet transforms, the band filter and the EOF basis; its base install
+    # is NumPy alone, so it brings no JAX
+    "functax>=0.0.16",
 ]
 
 [project.optional-dependencies]
@@ -57,8 +60,9 @@ test = [
 ]
 oracles = [
     # Reference libraries, never runtime imports: one CI job installs them.
-    # functax is written as a URL, as the stack writes it, so uv sees one functax.
-    "functax[jax] @ git+https://github.com/jejjohnson/functax@v0.0.13",
+    # functax is a runtime dependency too, at the tag in [tool.uv.sources]; the
+    # oracles take its JAX extra, for the EOFs of functax.basis.eigen.
+    "functax[jax]",
     "metpy>=1.6",
     "scikit-learn>=1.5",
     "scoringrules>=0.8",
@@ -101,6 +105,7 @@ gridax = { git = "https://github.com/jejjohnson/gridax", subdirectory = "package
 geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.11" }
 pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-evaluate-v0.4.1" }
 pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-evaluate-v0.4.1" }
+functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.16" }
 
 [build-system]
 requires = ["hatchling"]
