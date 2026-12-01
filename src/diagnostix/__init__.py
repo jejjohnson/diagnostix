@@ -23,7 +23,7 @@ from __future__ import annotations
 from diagnostix.exceptions import BackendError, DiagnostixError, ValidationError
 
 
-__version__ = "0.0.10"
+__version__ = "0.0.11"
 
 __all__ = [
     "BackendError",
