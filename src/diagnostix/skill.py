@@ -26,9 +26,12 @@ from diagnostix._src.skill.pointwise import (
     rmse,
 )
 from diagnostix._src.skill.ranks import (
+    RankUniformity,
     Reliability,
+    calibration_ranks,
     coverage,
     rank_histogram,
+    rank_uniformity,
     reliability,
 )
 from diagnostix._src.skill.spectral import (
@@ -42,11 +45,13 @@ from diagnostix._src.skill.spectral import (
 __all__ = [
     "DieboldMariano",
     "PSDScore",
+    "RankUniformity",
     "Reliability",
     "SpreadSkill",
     "TripleCollocation",
     "band_rmse",
     "bias",
+    "calibration_ranks",
     "correlation",
     "coverage",
     "crps",
@@ -60,6 +65,7 @@ __all__ = [
     "qg_balance_residual",
     "r2_score",
     "rank_histogram",
+    "rank_uniformity",
     "reliability",
     "resolved_scale",
     "rms_divergence",
