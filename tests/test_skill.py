@@ -45,8 +45,10 @@ from diagnostix.skill import (
     diebold_mariano,
     energy_score,
     geostrophic_imbalance,
+    gradient_difference,
     mae,
     nrmse_score,
+    phase_shift_error,
     psd_score,
     qg_balance_residual,
     r2_score,
@@ -1636,3 +1638,158 @@ class TestRankUniformity:
         assert_backends_agree(of, ranks, jitter)
         assert_traces(of, ranks[None], jitter[None])
         assert_refuses_dataarrays(of, ranks, jitter)
+
+
+def structural_fields() -> tuple[np.ndarray, np.ndarray]:
+    """Two smooth fields of shape (3, 6, 8), for the stored xrops values."""
+    j, i = np.mgrid[:6, :8].astype(float)
+    p = np.sin(0.9 * i) * np.cos(0.6 * j) + 0.1 * i * j + 0.2 * np.stack([j, j, j])
+    r = np.cos(0.7 * i + 0.4 * j) + 0.05 * i**2 + 0.1 * np.stack([i, j, i])
+    return p, r
+
+
+#: Uneven latitudes and even longitudes of `structural_fields`.
+LAT = np.asarray([-10.0, -7.5, -4.0, 0.0, 2.0, 5.5])
+LON = 0.5 * np.arange(8)
+
+
+def blobs() -> np.ndarray:
+    """Two Gaussian bumps on a grid of (6, 8), so the correlation has one peak."""
+    j, i = np.mgrid[:6, :8].astype(float)
+    first = np.exp(-0.5 * ((i - 3.0) ** 2 / 1.2 + (j - 2.0) ** 2 / 0.8))
+    return first + 0.3 * np.exp(-0.5 * ((i - 6.0) ** 2 + (j - 4.0) ** 2))
+
+
+class TestGradientDifference:
+    def test_matches_xrops(self) -> None:
+        # xrops' gradient_difference (structural.py, geotoolz 5e40795b) on
+        # DataArrays of structural_fields with coordinates LAT and LON
+        p, r = structural_fields()
+        out = gradient_difference(p, r, axes=(1, 2), spacing=(LAT, LON))
+        expected = [1.4199390600393411, 1.3654451301455068, 1.4199390600393411]
+        assert_matches_oracle(out, expected, rtol=1e-12)
+
+    def test_numpy_gradient(self) -> None:
+        p, r = structural_fields()
+        expected = np.sqrt(
+            np.mean(
+                (np.gradient(p, LAT, axis=1) - np.gradient(r, LAT, axis=1)) ** 2
+                + (np.gradient(p, 0.5, axis=2) - np.gradient(r, 0.5, axis=2)) ** 2,
+                axis=(1, 2),
+            )
+        )
+        out = gradient_difference(p, r, axes=(-2, -1), spacing=(LAT, 0.5))
+        assert_matches_oracle(out, expected, rtol=1e-12)
+        along = gradient_difference(p, r, axes=0)
+        diff = np.gradient(p, axis=0) - np.gradient(r, axis=0)
+        assert_matches_oracle(along, np.sqrt(np.mean(diff**2, axis=0)), rtol=1e-12)
+
+    def test_offsets_and_constants(self) -> None:
+        p, _ = structural_fields()
+        out = gradient_difference(p + 7.0, p, axes=(1, 2))
+        assert_matches_oracle(out, np.zeros(3), rtol=0.0, atol=1e-14)
+        flat = gradient_difference(np.full((4, 5), 2.0), np.zeros((4, 5)), axes=(0, 1))
+        assert float(flat) == 0.0
+
+    def test_errors(self) -> None:
+        p, r = structural_fields()
+        with pytest.raises(ValidationError, match="axis"):
+            gradient_difference(p, r, axes=3)
+        with pytest.raises(ValidationError, match="distinct"):
+            gradient_difference(p, r, axes=(1, -2))
+        with pytest.raises(ValidationError, match="2 cells"):
+            gradient_difference(p[:, :1], r[:, :1], axes=1)
+        with pytest.raises(ValidationError, match="spacing"):
+            gradient_difference(p, r, axes=(1, 2), spacing=(1.0, 2.0, 3.0))
+        with pytest.raises(ValidationError, match="spacing"):
+            gradient_difference(p, r, axes=1, spacing=-1.0)
+        with pytest.raises(ValidationError, match="spacing"):
+            gradient_difference(p, r, axes=(1,), spacing=[LAT[::-1] ** 2])
+
+    def test_backends_and_precision(self) -> None:
+        def of(p: Any, r: Any) -> Any:
+            return gradient_difference(p, r, axes=(1, 2), spacing=(LAT, 0.5))
+
+        p, r = structural_fields()
+        assert_backends_agree(of, p, r)
+        assert_traces(of, p[None], r[None])
+        assert_refuses_dataarrays(of, p, r)
+
+    @needs_jax
+    def test_gradients(self) -> None:
+        p, r = structural_fields()
+        assert_grad_matches_fd(
+            lambda p: gradient_difference(p, r[0], axes=(0, 1)), p[0]
+        )
+        assert_finite_gradient(lambda p: gradient_difference(p, p, axes=0), r[0])
+
+
+class TestPhaseShiftError:
+    def test_matches_xrops(self) -> None:
+        # xrops' phase_shift_error (structural.py, geotoolz 5e40795b): shifts
+        # of (1, −2) and (3, 3), the second with a ripple added
+        i = np.arange(8.0)
+        base = blobs()
+        pred = np.stack(
+            [
+                np.roll(base, (1, -2), axis=(0, 1)),
+                np.roll(base, (3, 3), axis=(0, 1)) + 0.05 * np.sin(i),
+            ]
+        )
+        ref = np.stack([base, base])
+        out = phase_shift_error(pred, ref, axes=(1, 2))
+        assert out.shift.tolist() == [[1, -2], [3, 3]]
+        assert_matches_oracle(
+            out.residual_rmse, [0.0, 0.03333916746088865], rtol=1e-12, atol=1e-15
+        )
+        wrapped = phase_shift_error(pred, ref, axes=(1, 2), periodic=True)
+        assert wrapped.shift.tolist() == [[1, 6], [3, 3]]
+
+    @pytest.mark.parametrize("k", [-3, -1, 0, 2, 4])
+    def test_a_shift_of_k_cells(self, k: int) -> None:
+        base = blobs()[2]
+        out = phase_shift_error(np.roll(base, k), base, axes=0)
+        n = base.size
+        assert out.shift.tolist() == [k if k > -n // 2 else k + n]
+        assert float(out.residual_rmse) == pytest.approx(0.0, abs=1e-14)
+        wrapped = phase_shift_error(np.roll(base, k), base, axes=-1, periodic=True)
+        assert wrapped.shift.tolist() == [k % n]
+
+    def test_constant_and_axes_order(self) -> None:
+        out = phase_shift_error(np.full((4, 5), 2.0), np.full((4, 5), 2.0), axes=(0, 1))
+        assert out.shift.tolist() == [0, 0]
+        assert float(out.residual_rmse) == 0.0
+        base = blobs()
+        moved = np.roll(base, (2, -1), axis=(0, 1))
+        swapped = phase_shift_error(moved.T, base.T, axes=(1, 0))
+        assert swapped.shift.tolist() == [2, -1]
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValidationError, match="axis"):
+            phase_shift_error(np.ones(4), np.ones(4), axes=1)
+        with pytest.raises(ValidationError, match="distinct"):
+            phase_shift_error(np.ones((3, 4)), np.ones((3, 4)), axes=())
+
+    def test_backends_and_precision(self) -> None:
+        def of(p: Any, r: Any) -> Any:
+            out = phase_shift_error(p, r, axes=(1, 2))
+            return out.shift, out.residual_rmse
+
+        base = blobs()
+        ref = np.stack([base, base + 0.1 * np.cos(np.arange(8.0))])
+        pred = np.roll(ref, (1, 3), axis=(1, 2)) + 0.01 * noise(190, 2, 6, 8)
+        # dask has no take_along_axis
+        assert_backends_agree(of, pred, ref, rtol32=1e-4, kinds=EAGER_KINDS)
+        assert_traces(of, pred[None], ref[None])
+        assert_refuses_dataarrays(of, pred, ref)
+
+    @needs_jax
+    def test_gradients(self) -> None:
+        base = blobs()
+        pred = np.roll(base, 1, axis=0) + 0.05 * noise(191, 6, 8)
+
+        def of(p: Any) -> Any:
+            return phase_shift_error(p, base, axes=(0, 1)).residual_rmse
+
+        assert_grad_matches_fd(of, pred)
+        assert_finite_gradient(of, np.roll(base, 1, axis=0))

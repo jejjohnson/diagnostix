@@ -40,11 +40,17 @@ from diagnostix._src.skill.spectral import (
     psd_score,
     resolved_scale,
 )
+from diagnostix._src.skill.structural import (
+    PhaseShift,
+    gradient_difference,
+    phase_shift_error,
+)
 
 
 __all__ = [
     "DieboldMariano",
     "PSDScore",
+    "PhaseShift",
     "RankUniformity",
     "Reliability",
     "SpreadSkill",
@@ -59,8 +65,10 @@ __all__ = [
     "diebold_mariano",
     "energy_score",
     "geostrophic_imbalance",
+    "gradient_difference",
     "mae",
     "nrmse_score",
+    "phase_shift_error",
     "psd_score",
     "qg_balance_residual",
     "r2_score",
