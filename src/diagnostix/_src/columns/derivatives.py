@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from types import ModuleType
 from typing import Any
 
 import gridax.analysis
-import numpy as np
 from geophysix.constants import STANDARD
 from geophysix.seawater import LINEAR_EOS
 from pipekit_array.arrays import floating_inputs, like
@@ -18,7 +16,6 @@ from diagnostix._typing import ArrayLike
 __all__ = [
     "buoyancy_frequency_squared",
     "lapse_rate",
-    "uneven_difference",
     "vertical_derivative",
 ]
 
@@ -53,28 +50,12 @@ def vertical_derivative(values: ArrayLike, z: ArrayLike, *, axis: int = -1) -> A
         >>> vertical_derivative(z**2, z)
         array([ 1.,  2.,  6., 10.])
     """
-    xp, (f,), columns, _ = column_inputs((values,), z, axis=axis)
-    # gridax's central stencil reads three points
-    if np.ndim(z) == 1 and f.shape[-1] > 2:
-        _, (_, levels) = floating_inputs(values, z)
-        out = gridax.analysis.difference(f, axis=-1, coords=levels)
-    else:
-        out = uneven_difference(xp, f, columns)
+    xp, (f,), z_columns, _ = column_inputs((values,), z, axis=axis)
+    # the central stencil reads three points; two levels have the one-sided one
+    method = "central" if f.shape[-1] > 2 else "forward"
+    # z_columns has the shape of f: one set of levels per column
+    out = gridax.analysis.difference(f, axis=-1, coords=z_columns, method=method)
     return levels_back(xp, out, axis)
-
-
-def uneven_difference(xp: ModuleType, f: Any, z: Any) -> Any:
-    """``gridax.analysis.difference`` along the last axis, any positions ``z``.
-
-    It takes positions per column, two points or more, and any array library.
-    """
-    spacing = z[..., 1:] - z[..., :-1]
-    # sₖ = (f_{k+1} − f_k) / (z_{k+1} − z_k), one per interval
-    slope = (f[..., 1:] - f[..., :-1]) / spacing
-    lower, upper = spacing[..., :-1], spacing[..., 1:]
-    # (h₋ s₊ + h₊ s₋) / (h₋ + h₊)
-    inner = (lower * slope[..., 1:] + upper * slope[..., :-1]) / (lower + upper)
-    return xp.concat([slope[..., :1], inner, slope[..., -1:]], axis=-1)
 
 
 def buoyancy_frequency_squared(

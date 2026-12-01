@@ -80,7 +80,7 @@ Before writing a helper, a constant, a conversion or a formula, find out whether
 | A frozen result that must be a JAX pytree | `@register_record` from `pipekit_array.arrays` |
 | The checks of a call on a grid | `grid_inputs` from `diagnostix._src.grids` |
 | Times in a field's precision | `time_offsets` from `diagnostix._src.times` |
-| A derivative along an axis of uneven positions | `vertical_derivative`; inside, `uneven_difference` of `_src/columns/derivatives.py` |
+| A derivative along an axis of uneven positions | `vertical_derivative` of `_src/columns/derivatives.py`, which calls `gridax.analysis.difference` with the positions |
 | A sum or a mean over a centred window | `window_sum` from `diagnostix._src.climate.window` |
 | A detrended, tapered field before a transform, \|z\|² | `tapered` from `diagnostix._src.spectra.taper`, `squared_magnitude` from `pipekit_array.arrays` |
 | A sum over rings of the wavenumber plane | `Rings` from `diagnostix._src.spectra.rings` |

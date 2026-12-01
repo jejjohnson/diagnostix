@@ -16,7 +16,7 @@ from pipekit_array.arrays import (
     table_like,
 )
 
-from diagnostix._src.columns.derivatives import uneven_difference
+from diagnostix._src.columns.derivatives import vertical_derivative
 from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.moments import root
 from diagnostix._src.spectra.taper import as_complex
@@ -96,7 +96,7 @@ def gradient_difference(
     for axis, z in zip(named, positions, strict=True):
         along = xp.moveaxis(difference, axis, -1)
         # ∂_d (ŷ − y) = ∂_d ŷ − ∂_d y
-        derivative = uneven_difference(xp, along, constants_like(z, along, xp))
+        derivative = vertical_derivative(along, constants_like(z, along, xp))
         square = square + xp.moveaxis(derivative, -1, axis) ** 2
     return root(xp, xp.mean(square, axis=named))
 

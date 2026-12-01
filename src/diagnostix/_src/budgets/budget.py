@@ -17,7 +17,7 @@ from diagnostix._src.budgets.flux import (
     require_volume,
 )
 from diagnostix._src.budgets.volume import ControlVolume
-from diagnostix._src.columns.derivatives import uneven_difference
+from diagnostix._src.columns.derivatives import vertical_derivative
 from diagnostix._src.grids import grid_inputs
 from diagnostix._src.times import time_offsets
 from diagnostix._typing import ArrayLike
@@ -261,7 +261,7 @@ def _tendency(xp: ModuleType, held: Any, t: Any, tendency: str) -> tuple[Any, sl
     """d/dt of (T, …) values, and which of the T times it is at."""
     last = xp.moveaxis(held, 0, -1)
     if tendency == "centred":
-        change, now = uneven_difference(xp, last, t), slice(None)
+        change, now = vertical_derivative(last, t), slice(None)
     else:
         # (q^{n+1} − q^n) / Δt
         change = (last[..., 1:] - last[..., :-1]) / (t[1:] - t[:-1])
