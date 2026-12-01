@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from _backends import (
     EAGER_KINDS,
+    FUNCTAX_KINDS,
     assert_backends_agree,
     assert_refuses_dataarrays,
     needs_jax,
@@ -1087,20 +1088,20 @@ class TestMothers:
 
 class TestWaveletTransform:
     def test_the_published_constants(self) -> None:
-        # Table 2 gives C_δ and ψ₀(0) to three digits
-        from diagnostix._src.spectra.mothers import Mother
+        # Table 2 gives C_δ and ψ₀(0) to three digits; the mothers are functax's
+        from functax.transform import Mother
 
         for name, published in (
             ("morlet", 0.776 * np.pi**-0.25),
             ("paul", 1.132 * 1.079),
             ("dog", 3.541 * 0.867),
         ):
-            constant = Mother.of(name, None).inverse_constant()
+            constant = Mother(name).reconstruction_constant
             # the hat's is 2 % off: it was summed over the scales of a real series
             assert constant == pytest.approx(published, rel=0.03)
         for m, published in ((4.0, 1.132 * 1.079), (6.0, 0.776 * np.pi**-0.25)):
             name = "paul" if m == 4.0 else "morlet"
-            constant = Mother.of(name, m).inverse_constant()
+            constant = Mother(name, m).reconstruction_constant
             assert constant == pytest.approx(published, rel=4e-3)
 
     def test_padding_keeps_the_ends_apart(self) -> None:
@@ -1169,7 +1170,7 @@ class TestWaveletTransform:
             return *two_parts(out.coefficients), out.power + 1.0
 
         x = noise(85, 2, 12)
-        assert_backends_agree(of, x)
+        assert_backends_agree(of, x, kinds=FUNCTAX_KINDS)
         assert_traces(of, x[None])
         assert_refuses_dataarrays(of, x)
         assert_grad_matches_fd(lambda x: of(x)[2], x[0])
@@ -1227,7 +1228,7 @@ class TestInverse:
             return 9.0 + inverse_wavelet_transform(out)
 
         x = noise(88, 2, 12)
-        assert_backends_agree(of, x)
+        assert_backends_agree(of, x, kinds=FUNCTAX_KINDS)
         assert_traces(of, x[None])
         assert_grad_matches_fd(of, x[0])
 
@@ -1294,7 +1295,7 @@ class TestWaveletSignificance:
             return wavelet_significance(out, variance, lag1=lag1)
 
         x, variance, lag1 = noise(93, 2, 12), np.ones(2), np.asarray([0.2, 0.5])
-        assert_backends_agree(of, x, variance, lag1)
+        assert_backends_agree(of, x, variance, lag1, kinds=FUNCTAX_KINDS)
         assert_traces(of, x[None], variance[None], lag1[None])
         assert_refuses_dataarrays(of, x, variance, lag1)
         assert_grad_matches_fd(lambda lag1: of(x, variance, lag1), lag1)
@@ -1387,7 +1388,7 @@ class TestWaveletPower2D:
             return out.wavenumber, 1.0 + out.power
 
         x = noise(99, 2, 6, 5)
-        assert_backends_agree(of, x)
+        assert_backends_agree(of, x, kinds=FUNCTAX_KINDS)
         assert_traces(of, x[None])
         assert_refuses_dataarrays(of, x)
         assert_grad_matches_fd(lambda x: of(x)[1], x[0])

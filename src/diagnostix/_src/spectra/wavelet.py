@@ -1,4 +1,8 @@
-"""The continuous wavelet transform along one axis, its inverse and significance."""
+"""The continuous wavelet transform along one axis, its inverse and significance.
+
+The transform, its inverse and the mothers are functax's (`functax.transform`);
+diagnostix keeps the record, the detrending and the statistics on top.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +12,10 @@ from statistics import NormalDist
 from typing import Any
 
 import numpy as np
+from functax.transform import Mother, cone_of_influence, cwt, icwt
 from jaxtyping import Bool, Complex, Float
 from pipekit_array.arrays import (
+    boolean_like,
     constants_like,
     floating_inputs,
     namespace_of,
@@ -17,11 +23,10 @@ from pipekit_array.arrays import (
     squared_magnitude,
 )
 
+from diagnostix._src.functax_calls import functax_errors, require_functax_namespace
 from diagnostix._src.reduce import require_axis
-from diagnostix._src.spectra.mothers import Mother
 from diagnostix._src.spectra.taper import (
     Detrend,
-    as_complex,
     checked_spacing,
     demean_or_detrend,
     require_samples,
@@ -38,8 +43,8 @@ __all__ = [
     "wavelet_transform",
 ]
 
-#: How far the ratios of geometric scales may be from each other.
-GEOMETRIC_RTOL = 1e-6
+#: The mothers of `functax.transform.Mother`, by the name ``mother=`` takes.
+MOTHERS = ("morlet", "paul", "dog")
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -78,22 +83,26 @@ class WaveletTransform:
     @property
     def period(self) -> Float[np.ndarray, " scale"]:
         """The Fourier period of each scale, on the host."""
-        return np.asarray(self.scales) * Mother(self.mother, self.param).period
+        return np.asarray(self.scales) * self._mother.period
 
     @property
     def inside_cone(self) -> Bool[np.ndarray, "scale n"]:
         """Which coefficients are away from the ends of the series, on the host.
 
         An end is felt over √2 s (s/√2 for ``"paul"``), where the power of a spike
-        there has fallen by a factor of e². A periodic series has no ends.
+        there has fallen by a factor of e² (`functax.transform.cone_of_influence`).
+        A periodic series has no ends.
         """
         n = self.coefficients.shape[-1]
-        position = np.arange(n)
-        distance = self.spacing * np.minimum(position, n - 1 - position)
-        if self.periodic:
-            distance = np.full(n, np.inf)
-        reach = Mother(self.mother, self.param).reach
-        return distance >= reach * np.asarray(self.scales)[:, None]
+        largest = cone_of_influence(
+            n, self.spacing, self._mother, periodic=self.periodic
+        )
+        return np.asarray(self.scales)[:, None] <= largest
+
+    @property
+    def _mother(self) -> Mother:
+        """The mother of the transform, functax's."""
+        return Mother(self.mother, self.param)
 
 
 register_record(
@@ -114,6 +123,9 @@ def wavelet_transform(
     periodic: bool = False,
 ) -> WaveletTransform:
     """The continuous wavelet transform of a series (Torrence and Compo 1998).
+
+    The transform is `functax.transform.cwt`, of the series with its mean or
+    line taken away:
 
     W(s, t) = ∑ₖ x̂ₖ (2πs/Δt)^½ ψ̂₀(s ωₖ)* exp(i ωₖ t), with x̂ₖ the coefficients of
     the series and ψ̂₀ the transform of the mother, whose energy is 1. White
@@ -140,7 +152,7 @@ def wavelet_transform(
         NaN in a series makes all its coefficients NaN.
 
     Raises:
-        BackendError: If ``x`` is a DataArray or of another library.
+        BackendError: If ``x`` is a DataArray, or neither NumPy nor JAX.
         ValidationError: If ``spacing`` or a scale is not positive, the scales
             do not ascend, or ``axis``, ``mother``, ``param`` or ``detrend`` is
             not one of those above.
@@ -157,29 +169,22 @@ def wavelet_transform(
         210
     """
     (step,) = checked_spacing(spacing, 1)
-    kind = Mother.of(mother, param)
+    kind = _mother_of(mother, param)
     s = checked_scales(scales)
     xp, (x,) = floating_inputs(x)
+    require_functax_namespace(xp, "wavelet_transform")
     require_axis(x, axis)
     x = xp.moveaxis(x, axis, -1)
-    (n,) = require_samples(x, 1)
+    require_samples(x, 1)
     x = demean_or_detrend(xp, x, 1, detrend)
-    length = n if periodic else 2 * n
-    omega = 2.0 * np.pi * np.fft.fftfreq(length, step)
-    # (2πs/Δt)^½ ψ̂₀(s ω)*
-    daughters = np.sqrt(2.0 * np.pi * s / step)[:, None] * kind.fourier(
-        s[:, None] * omega
-    )
-    x_hat = xp.fft.fft(as_complex(xp, x), n=length, axis=-1)
-    w = x_hat[..., None, :] * constants_like(daughters, x, xp)
-    phase = kind.phase.real if kind.is_real_in_fourier else kind.phase
-    w = xp.fft.ifft(w * phase, axis=-1)[..., :n]
+    # W(s, t) = ∑ₖ x̂ₖ (2πs/Δt)^½ ψ̂₀(s ωₖ)* exp(i ωₖ t)
+    w = cwt(x, step, s, kind, periodic=periodic)
     return WaveletTransform(
         coefficients=w,
         scales=tuple(s.tolist()),
         spacing=step,
         mother=kind.name,
-        param=kind.param,
+        param=float(kind.param),
         periodic=periodic,
     )
 
@@ -192,8 +197,9 @@ def inverse_wavelet_transform(
     x(t) = (δj Δt^½ / C) ∑ⱼ Re W(sⱼ, t) / sⱼ^½, with δj the octaves between scales
     and C the integral of ψ̂₀(η)/η (Torrence and Compo 1998, eq. 11).
 
-    It is a sum over scales in place of an integral, so it is as good as they are
-    dense and wide. The mean is at no scale, and is not given back.
+    It is `functax.transform.icwt`, a sum over scales in place of an integral, so
+    it is as good as they are dense and wide. The mean is at no scale, and is not
+    given back.
 
     Args:
         transform: The transform, with scales in a geometric sequence.
@@ -220,22 +226,18 @@ def inverse_wavelet_transform(
         >>> float(np.max(np.abs(fast - np.cos(2.0 * np.pi * t / 8.0)))) < 0.02
         True
     """
-    constant = Mother(transform.mother, transform.param).inverse_constant()
-    scales = np.asarray(transform.scales)
-    octaves = np.diff(np.log2(scales))
-    if octaves.size == 0 or np.ptp(octaves) > GEOMETRIC_RTOL * np.mean(octaves):
-        msg = "the inverse needs at least 2 scales, in a geometric sequence"
-        raise ValidationError(msg)
-    # δj Δt^½ / (C sⱼ^½)
-    weights = np.mean(octaves) * np.sqrt(transform.spacing / scales) / constant
-    if band is not None:
-        period = transform.period
-        weights = np.where((period >= band[0]) & (period <= band[1]), weights, 0.0)
     w = transform.coefficients
     xp = namespace_of(w)
-    real = xp.real(w)
-    # x = ∑ⱼ weightⱼ Re W(sⱼ)
-    return xp.sum(real * constants_like(weights[:, None], real, xp), axis=-2)
+    if band is not None:
+        period = transform.period
+        kept = (period >= band[0]) & (period <= band[1])
+        # the scales out of the band count for nothing in the sum
+        kept = boolean_like(kept[:, None], w, xp)
+        w = xp.where(kept, w, xp.zeros_like(w))
+    scales = np.asarray(transform.scales)
+    with functax_errors():
+        # x = (δj Δt^½ / C) ∑ⱼ Re W(sⱼ, t) / sⱼ^½
+        return icwt(w, transform.spacing, scales, transform._mother)
 
 
 def wavelet_significance(
@@ -284,7 +286,7 @@ def wavelet_significance(
     xp, (sigma2, alpha) = floating_inputs(variance, lag1, params=(w,))
     real = xp.real(w)
     sigma2, alpha = (xp.astype(a, real.dtype)[..., None] for a in (sigma2, alpha))
-    degrees = Mother(transform.mother, transform.param).degrees_of_freedom
+    degrees = transform._mother.degrees_of_freedom
     if degrees == 2:
         # χ²₂ is exponential of mean 2
         quantile = -2.0 * math.log1p(-confidence)
@@ -312,3 +314,16 @@ def checked_scales(scales: ArrayLike) -> Float[np.ndarray, " scale"]:
         msg = "'scales' must be positive and ascending"
         raise ValidationError(msg)
     return s
+
+
+def _mother_of(name: str, param: float | None) -> Mother:
+    """functax's mother of a name, with its own parameter if none is given.
+
+    Raises:
+        ValidationError: If there is no such mother, or no such parameter.
+    """
+    if name not in MOTHERS:
+        msg = f"'mother' must be one of {', '.join(MOTHERS)}, got {name!r}"
+        raise ValidationError(msg)
+    with functax_errors():
+        return Mother(name, param)

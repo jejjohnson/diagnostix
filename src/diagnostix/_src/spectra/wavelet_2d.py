@@ -1,4 +1,8 @@
-"""A local isotropic spectrum: the variance about each point, by scale."""
+"""A local isotropic spectrum: the variance about each point, by scale.
+
+The directional transform and its cone are functax's (`functax.transform.cwt_2d`,
+`cone_of_influence_2d`); diagnostix averages the power over directions.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+from functax.transform import cone_of_influence_2d, cwt_2d
 from jaxtyping import Bool, Float
 from pipekit_array.arrays import (
     constants_like,
@@ -15,9 +20,9 @@ from pipekit_array.arrays import (
     squared_magnitude,
 )
 
+from diagnostix._src.functax_calls import require_functax_namespace
 from diagnostix._src.spectra.taper import (
     Detrend,
-    as_complex,
     checked_spacing,
     demean_or_detrend,
     require_samples,
@@ -53,18 +58,14 @@ class LocalSpectrum:
 
     @property
     def inside_cone(self) -> Bool[np.ndarray, "scale y x"]:
-        """Which points are at least √2 s away from the edges, on the host."""
-        ny, nx = self.power.shape[-2:]
-        offsets = (
-            step * np.minimum(np.arange(n), n - 1 - np.arange(n))
-            for n, step in zip((ny, nx), self.spacing, strict=True)
+        """Which points are at least √2 s away from the edges, on the host.
+
+        It is `functax.transform.cone_of_influence_2d` of a field with no gaps.
+        """
+        every = np.ones(self.power.shape[-2:], dtype=bool)
+        return cone_of_influence_2d(
+            every, self.spacing, self.scales, periodic=self.periodic
         )
-        from_y, from_x = offsets
-        distance = np.minimum(from_y[:, None], from_x[None, :])
-        if self.periodic:
-            distance = np.full((ny, nx), np.inf)
-        reach = np.sqrt(2.0) * np.asarray(self.scales)
-        return distance >= reach[:, None, None]
 
 
 register_record(LocalSpectrum, meta_fields=("scales", "spacing", "periodic"))
@@ -86,7 +87,8 @@ def wavelet_power_2d(
     wave of length s along e_θ under a Gaussian envelope of standard deviation s.
 
     C is such that the integral of P over k is the variance, so its mean over the
-    plane is an `isotropic_spectrum`, smoothed over about a quarter of k.
+    plane is an `isotropic_spectrum`, smoothed over about a quarter of k. W is
+    `functax.transform.cwt_2d` with k₀ = 1, one direction at a time.
 
     Args:
         x: A real field that ends in (y, x), on an evenly spaced grid.
@@ -107,7 +109,7 @@ def wavelet_power_2d(
         a field makes its whole spectrum NaN.
 
     Raises:
-        BackendError: If ``x`` is a DataArray or of another library.
+        BackendError: If ``x`` is a DataArray, or neither NumPy nor JAX.
         ValidationError: If ``spacing`` or a scale is not positive, the scales
             do not ascend, or ``n_angles`` is below 1.
 
@@ -128,22 +130,15 @@ def wavelet_power_2d(
         msg = f"'n_angles' must be at least 1, got {n_angles}"
         raise ValidationError(msg)
     xp, (x,) = floating_inputs(x)
-    ny, nx = require_samples(x, 2)
+    require_functax_namespace(xp, "wavelet_power_2d")
+    require_samples(x, 2)
     x = demean_or_detrend(xp, x, 2, detrend)
-    shape = (ny, nx) if periodic else (2 * ny, 2 * nx)
-    x_hat = xp.fft.fftn(as_complex(xp, x), s=shape, axes=(-2, -1))
-    x_hat = x_hat[..., None, :, :]
-    s_ky = s[:, None] * np.fft.fftfreq(shape[0], dy)
-    s_kx = s[:, None] * np.fft.fftfreq(shape[1], dx)
     total = None
+    # one direction at a time, so that only one is held: θ = π j / n
     for theta in np.pi * np.arange(n_angles) / n_angles:
-        # exp(−2π² |s k − e_θ|²), the product of one factor per axis
-        along_y = np.exp(-2.0 * np.pi**2 * (s_ky - np.sin(theta)) ** 2)
-        along_x = np.exp(-2.0 * np.pi**2 * (s_kx - np.cos(theta)) ** 2)
-        w_hat = x_hat * constants_like(along_y[:, :, None], x, xp)
-        w_hat = w_hat * constants_like(along_x[:, None, :], x, xp)
-        w = xp.fft.ifftn(w_hat, axes=(-2, -1))[..., :ny, :nx]
-        power = squared_magnitude(w, xp)
+        # W(s, θ, r) = 𝓕⁻¹[x̂(k) exp(−2π² |s k − e_θ|²)](r)
+        w = cwt_2d(x, (dy, dx), s, [float(theta)], periodic=periodic)
+        power = squared_magnitude(w[..., 0, :, :], xp)
         total = power if total is None else total + power
     # P = (s / C) ⟨|W|²⟩
     scale = s[:, None, None] / (_admissibility() * n_angles)
