@@ -38,12 +38,10 @@ def erf(xp: ModuleType, x: Any) -> Any:
         total = total + term
     series = (2.0 / math.sqrt(math.pi)) * xp.exp(-square) * total
     # --- continued fraction, |x| ≥ 2 ---
-    far = xp.maximum(xp.abs(x), xp.full_like(x, _SPLIT))
+    far = xp.where(inside, xp.full_like(x, _SPLIT), xp.abs(x))
     denominator = far
     for k in range(_DEPTH, 0, -1):
         denominator = far + (0.5 * k) / denominator
     tail = xp.exp(-far * far) / (math.sqrt(math.pi) * denominator)
     outside = xp.where(x < 0.0, tail - 1.0, 1.0 - tail)
-    value = xp.where(inside, series, outside)
-    # NaN stays NaN, whatever maximum does with it
-    return xp.where(xp.isnan(x), x, value)
+    return xp.where(inside, series, outside)

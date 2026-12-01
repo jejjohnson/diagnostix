@@ -24,6 +24,8 @@ score = nrmse_score(prediction, reference, weights=area, valid=ocean)
 - **Pooling.** The RMSE over space and time is not the mean over time of the RMSEs over space.
 - **A perfect prediction** has a gradient of 0, also for `rmse`, whose square root has none there by itself.
 - **A constant reference** has no correlation (NaN), and `r2_score` and `nrmse_score` of 1 for a perfect prediction and −∞ for any other.
+- **Robust and relative scores.** `median_absolute_error` is the weighted median of |ŷ − y|, interpolated at half the weight, so with equal weights it is NumPy's median; it does not run on dask, which has no `take_along_axis`. `mape` and `smape` are fractions (times 100 for percent); `smape` is xskillscore's |ŷ − y| / (|ŷ| + |y|), in [0, 1].
+- **`regression_slope`** is the least-squares slope of the prediction on the reference: 1 for the right amplitude, below 1 for a prediction that is too smooth. It is the correlation times the ratio of the standard deviations, NaN for a constant reference.
 
 ## Ensembles
 
@@ -47,6 +49,7 @@ counts = rank_histogram(ensemble, reference, valid=ocean)  # flat
 - **`threshold_weighted_crps`** scores only what lies above a threshold t: it is the CRPS of max(x, t) against max(y, t), so an ensemble that is right in the bulk and wrong in the tail cannot hide behind the bulk. With t below every value it is the CRPS.
 - **`energy_score`** is the CRPS of whole vectors or fields: it sees whether their elements vary together, which the mean of the CRPS does not.
 - **`reliability`** bins probabilities against events: calibrated ones lie on the diagonal.
+- **A distribution in place of members.** `crps_gaussian` is the CRPS of a Gaussian forecast (a GP's or an emulator's mean and standard deviation) in closed form, the limit of `crps` for many members without their sampling noise. `crps_quadrature` scores a CDF given on a grid of nodes by the trapezoid rule, with the observation added as a node.
 
 Counts are piecewise constant, so the gradients of ranks and coverage are 0.
 

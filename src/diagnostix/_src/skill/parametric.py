@@ -59,7 +59,7 @@ def crps_gaussian(mean: ArrayLike, std: ArrayLike, observed: ArrayLike) -> Any:
     density = xp.exp(-0.5 * z * z) / math.sqrt(2.0 * math.pi)
     shape = z * erf(xp, z / math.sqrt(2.0)) + 2.0 * density - 1.0 / math.sqrt(math.pi)
     score = xp.where(spread, safe * shape, xp.abs(y - mu))
-    return xp.where(sigma < 0.0, xp.full_like(score, xp.nan), score)
+    return xp.where(sigma >= 0.0, score, xp.full_like(score, xp.nan))
 
 
 def crps_quadrature(

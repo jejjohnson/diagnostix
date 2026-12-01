@@ -336,7 +336,9 @@ def median_absolute_error(
     apart = c_high > c_low
     gap = xp.where(apart, c_high - c_low, xp.ones_like(c_high))
     fraction = xp.where(apart, (0.5 - c_low) / gap, xp.ones_like(gap))
-    step = xp.where(apart, e_high - e_low, xp.zeros_like(gap))
+    # the two are finite where they are apart; elsewhere ∞ − ∞ is not taken
+    zero = xp.zeros_like(gap)
+    step = xp.where(apart, e_high, zero) - xp.where(apart, e_low, zero)
     median = xp.where(apart, e_low + fraction * step, e_high)
     undefined = unknown | ~(total[..., 0] > 0.0)
     return xp.where(undefined, xp.full_like(median, xp.nan), median)
