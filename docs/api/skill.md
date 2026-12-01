@@ -68,6 +68,51 @@ p_value = scipy.stats.kstwo.sf(out.statistic, out.n_cases)  # one per parameter
 
 A draw equal to the truth is not below it, while `rank_histogram` shares a tie over the slots around it; for continuous draws a tie has probability 0, and the histogram of the ranks is `rank_histogram`'s. The p-value is the caller's line, as for `diebold_mariano`: it equals `scipy.stats.kstest(u, "uniform").pvalue`.
 
+## Events and categories
+
+A forecast of whether something happens (rain above 1 mm, a plume, an eddy) is scored from the 2×2 contingency table of its events against the observed ones. `contingency_table` counts it, with the weights, the mask and the axes of the pointwise scores, and each score is a function of the table.
+
+```python
+from diagnostix.skill import (
+    contingency_table,
+    critical_success_index,
+    equitable_threat_score,
+    probability_of_detection,
+)
+
+# rain, observed_rain: (T, Ny, Nx); one table per time
+table = contingency_table(rain > 1.0, observed_rain > 1.0, valid=land, axis=(-2, -1))
+pod = probability_of_detection(table)
+ets = equitable_threat_score(table)
+```
+
+- **The 2×2 scores** are `probability_of_detection`, `false_alarm_ratio`, `probability_of_false_detection`, `success_ratio`, `critical_success_index`, `equitable_threat_score`, `frequency_bias`, `odds_ratio` and `odds_ratio_skill_score`, with the long names (no `pod`, `far` or `csi`).
+- **K categories.** `multicategory_table` counts the K×K table of a forecast and an observed value between category edges (forecast along the second-last axis, observed along the last). `accuracy`, `heidke_skill_score`, `peirce_skill_score` and `gerrity_score` take it, or a 2×2 table, for which they are the dichotomous scores.
+- **0 / 0 is NaN**, not an error, so every score traces under the caller's `jit`. A forecast no better than chance has an ETS, HSS, PSS and Gerrity score of 0.
+
+## Probabilities of events
+
+A probability of an event (a GP's probability of exceedance, a classifier's output, the fraction of an ensemble) is scored against whether it happened.
+
+```python
+import numpy as np
+from diagnostix.skill import brier_score, discrimination, roc, threshold_brier_score
+
+# p: probability of rain, event: whether it rained, (T, Ny, Nx)
+score = brier_score(p, event).mean()
+curve = roc(p, event, thresholds=np.linspace(0.1, 1.0, 10), valid=land)
+area = curve.area  # 1 perfect, 0.5 chance
+apart = discrimination(p, event, edges=np.linspace(0.0, 1.0, 11))
+# an ensemble (E, T, Ny, Nx): one Brier score per threshold
+scores = threshold_brier_score(ensemble, observed, thresholds=[0.1, 1.0, 10.0])
+```
+
+- **`brier_score`** is (p − o)² of each case; it takes DataArrays.
+- **`threshold_brier_score`** scores the share of members above each threshold. Its integral over the thresholds is the CRPS with E² (`crps(..., fair=False)`).
+- **`ranked_probability_score`** is the Brier score of the cumulative probabilities of ordered categories. Given `n_members`, it is the fair score of Ferro (2014) for probabilities counted from that many members, as `crps` is fair.
+- **`roc`** is built from `contingency_table`: the event is forecast where p ≥ t, its hit rate is `probability_of_detection` and its false alarm rate `probability_of_false_detection`.
+- **`discrimination`** is the histogram of the probability given the event and given none; `reliability` bins the same cases the other way round.
+
 ## By scale
 
 `psd_score` is 1 minus the power of the error over that of the reference: 1 where a scale is right, 0 where the error is as large as the signal. `resolved_scale` is the wavelength where it first falls to one half.

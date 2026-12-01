@@ -146,11 +146,12 @@ def threshold_brier_score(
     if t.ndim != 1:
         msg = f"'thresholds' must be 1-D, got shape {t.shape}"
         raise ValidationError(msg)
-    # p(t) = (1/E) ∑ₑ 1[xₑ > t]
-    above = xp.astype(x[..., None, :] > t[:, None], x.dtype)
-    p = xp.mean(above, axis=-1)
+    n = float(x.shape[-1])
+    # p(t) − o(t) = (∑ₑ 1[xₑ > t] − E o(t)) / E, a whole number over E, so that a
+    # perfect forecast is 0 exactly, also where jit divides by E as a product
+    above = xp.sum(xp.astype(x[..., None, :] > t[:, None], x.dtype), axis=-1)
     o = xp.astype(y[..., None] > t, x.dtype)
-    score = (p - o) ** 2
+    score = ((above - n * o) / n) ** 2
     unknown = xp.any(xp.isnan(x), axis=-1) | xp.isnan(y)
     return xp.where(unknown[..., None], xp.full_like(score, xp.nan), score)
 
