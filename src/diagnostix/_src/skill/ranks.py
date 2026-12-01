@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import numbers
 from types import ModuleType
 from typing import Any
 
@@ -17,13 +18,22 @@ from pipekit_array.arrays import (
     used_weights,
 )
 
+from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.members import ensemble_inputs
 from diagnostix._src.skill.moments import Axis
 from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
 
 
-__all__ = ["Reliability", "coverage", "rank_histogram", "reliability"]
+__all__ = [
+    "RankUniformity",
+    "Reliability",
+    "calibration_ranks",
+    "coverage",
+    "rank_histogram",
+    "rank_uniformity",
+    "reliability",
+]
 
 
 @register_record
@@ -41,6 +51,137 @@ class Reliability:
     mean_probability: Float[Any, " bin"]
     observed_frequency: Float[Any, " bin"]
     weight: Float[Any, " bin"]
+
+
+@dataclasses.dataclass(frozen=True, eq=False)
+class RankUniformity:
+    """The Kolmogorov–Smirnov statistic of ranks against the uniform law.
+
+    Attributes:
+        statistic: D in [0, 1], without the axis of the cases.
+        n_cases: n, the number of ranks it was computed from. Static under JAX.
+    """
+
+    statistic: Float[Any, "..."]
+    n_cases: int
+
+
+register_record(RankUniformity, meta_fields=("n_cases",))
+
+
+def calibration_ranks(
+    draws: ArrayLike,
+    truth: ArrayLike,
+    *,
+    member_axis: int = 0,
+) -> Any:
+    """The rank of the truth among the posterior draws of each case.
+
+    r = #{s : θ⁽ˢ⁾ < θ*} ∈ {0, …, L}, the number of the L draws below the truth.
+    For a correct posterior and a truth drawn from the prior it is uniform on
+    that set: the test of simulation-based calibration (Talts et al. 2018).
+
+    A draw equal to the truth is not below it. `rank_histogram` shares such a
+    tie over the slots around it instead; for continuous draws a tie has
+    probability 0, and the histogram of these ranks is `rank_histogram`'s.
+
+    Args:
+        draws: θ⁽ˢ⁾, the L ≥ 1 draws of each case along ``member_axis``.
+        truth: θ*, broadcast against the draws without that axis.
+        member_axis: The axis of the draws.
+
+    Returns:
+        r, whole numbers in the floating dtype of the draws, without
+        ``member_axis``. NaN where a draw or the truth is NaN.
+
+    Raises:
+        BackendError: If an argument is a DataArray or of another library.
+        ValidationError: If there is no such axis, or no draw.
+
+    References:
+        Talts, Betancourt, Simpson, Vehtari and Gelman (2018), Validating
+        Bayesian inference algorithms with simulation-based calibration,
+        arXiv:1804.06788.
+
+    Examples:
+        >>> import numpy as np
+        >>> draws = np.asarray([[0.1, 2.0], [0.5, 3.0], [0.9, 1.0]])
+        >>> calibration_ranks(draws, [0.6, np.nan])
+        array([ 2., nan])
+    """
+    xp, x, y, _ = ensemble_inputs(draws, truth, member_axis=member_axis)
+    # r = #{s : θ⁽ˢ⁾ < θ*}
+    below = xp.astype(x < y[..., None], x.dtype)
+    ranks = xp.sum(below, axis=-1, dtype=x.dtype)
+    unknown = xp.any(xp.isnan(x), axis=-1) | xp.isnan(y)
+    return xp.where(unknown, xp.full_like(ranks, xp.nan), ranks)
+
+
+def rank_uniformity(
+    ranks: ArrayLike,
+    n_draws: int,
+    jitter: ArrayLike,
+    *,
+    axis: int = 0,
+) -> RankUniformity:
+    """How far ranks of simulation-based calibration are from uniform.
+
+    The position u = (r + U)/(L + 1), with U uniform on [0, 1), is uniform on
+    [0, 1) when the rank r is uniform on {0, …, L}, so the discreteness of the
+    ranks costs the test nothing. With the n positions sorted, u₍₁₎ ≤ … ≤ u₍ₙ₎,
+
+    D = maxᵢ max(i/n − u₍ᵢ₎, u₍ᵢ₎ − (i − 1)/n),
+
+    the Kolmogorov–Smirnov statistic supᵤ |F̂(u) − u| against the uniform law.
+
+    There is no p-value here: it is ``scipy.stats.kstwo.sf(out.statistic,
+    out.n_cases)``, which is ``scipy.stats.kstest(u, "uniform").pvalue``.
+
+    Args:
+        ranks: r, from `calibration_ranks`, with the n cases along ``axis``.
+        n_draws: L ≥ 0, the number of draws each rank was taken among.
+        jitter: U, uniform on [0, 1), of the shape of ``ranks``: the caller
+            draws it, so the function stays deterministic.
+        axis: The axis of the cases.
+
+    Returns:
+        D, without ``axis``, and n. A NaN rank gives NaN.
+
+    Raises:
+        BackendError: If an argument is a DataArray or of another library.
+        ValidationError: If there is no such axis, ``n_draws`` is negative, or
+            ``jitter`` is not of the shape of ``ranks``.
+
+    Examples:
+        >>> import numpy as np
+        >>> out = rank_uniformity([0.0, 1.0, 2.0, 3.0], 3, np.full(4, 0.5))
+        >>> float(out.statistic), out.n_cases  # positions 1/8, 3/8, 5/8, 7/8
+        (0.125, 4)
+
+        Ranks that pile up at one end are far from uniform:
+
+        >>> float(rank_uniformity(np.zeros(4), 3, np.full(4, 0.5)).statistic)
+        0.875
+    """
+    whole = isinstance(n_draws, numbers.Integral) and not isinstance(n_draws, bool)
+    if not (whole and n_draws >= 0):
+        msg = f"'n_draws' must be a whole number ≥ 0, got {n_draws!r}"
+        raise ValidationError(msg)
+    xp, (r, u) = floating_inputs(ranks, jitter)
+    if tuple(r.shape) != tuple(u.shape):
+        msg = f"'jitter' must have the shape of 'ranks', {r.shape}, got {u.shape}"
+        raise ValidationError(msg)
+    require_axis(r, axis)
+    # u = (r + U) / (L + 1), sorted along the cases
+    positions = (r + u) / float(n_draws + 1)
+    positions = xp.sort(xp.moveaxis(positions, axis, -1), axis=-1)
+    n = positions.shape[-1]
+    upper = constants_like(np.arange(1, n + 1) / n, positions, xp)
+    lower = constants_like(np.arange(n) / n, positions, xp)
+    # D = maxᵢ max(i/n − u₍ᵢ₎, u₍ᵢ₎ − (i − 1)/n)
+    above = xp.max(upper - positions, axis=-1)
+    below = xp.max(positions - lower, axis=-1)
+    return RankUniformity(statistic=xp.maximum(above, below), n_cases=n)
 
 
 def rank_histogram(

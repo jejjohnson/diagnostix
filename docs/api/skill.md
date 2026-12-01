@@ -50,6 +50,24 @@ counts = rank_histogram(ensemble, reference, valid=ocean)  # flat
 
 Counts are piecewise constant, so the gradients of ranks and coverage are 0.
 
+### Simulation-based calibration
+
+Simulation-based calibration (Talts et al. 2018) ranks each true parameter, drawn from the prior, among the L posterior draws given data simulated from it, and asks whether the ranks are uniform. `calibration_ranks` counts the draws below the truth, and `rank_uniformity` is the Kolmogorov–Smirnov statistic of the positions u = (r + U)/(L + 1), which are exactly uniform when the ranks are. The simulation loop that produces the draws stays with its caller.
+
+```python
+import numpy as np
+import scipy.stats
+from diagnostix.skill import calibration_ranks, rank_uniformity
+
+# draws: (L, n_sims, n_params), truth: (n_sims, n_params)
+ranks = calibration_ranks(draws, truth)
+jitter = np.random.default_rng(0).uniform(size=ranks.shape)
+out = rank_uniformity(ranks, draws.shape[0], jitter)
+p_value = scipy.stats.kstwo.sf(out.statistic, out.n_cases)  # one per parameter
+```
+
+A draw equal to the truth is not below it, while `rank_histogram` shares a tie over the slots around it; for continuous draws a tie has probability 0, and the histogram of the ranks is `rank_histogram`'s. The p-value is the caller's line, as for `diebold_mariano`: it equals `scipy.stats.kstest(u, "uniform").pvalue`.
+
 ## By scale
 
 `psd_score` is 1 minus the power of the error over that of the reference: 1 where a scale is right, 0 where the error is as large as the signal. `resolved_scale` is the wavelength where it first falls to one half.

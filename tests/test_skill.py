@@ -37,6 +37,7 @@ from diagnostix.skill import (
     PSDScore,
     band_rmse,
     bias,
+    calibration_ranks,
     correlation,
     coverage,
     crps,
@@ -50,6 +51,7 @@ from diagnostix.skill import (
     qg_balance_residual,
     r2_score,
     rank_histogram,
+    rank_uniformity,
     reliability,
     resolved_scale,
     rms_divergence,
@@ -1527,3 +1529,110 @@ class TestTripleCollocation:
         a = np.asarray([1.0, -1.0, 1.0, -1.0])
         b = np.asarray([1.0, 1.0, -1.0, -1.0])
         assert_finite_gradient(lambda a: triple_collocation(a, b, a + b).snr, a)
+
+
+def sbc_ranks(seed: int, n_sims: int, sign: float) -> np.ndarray:
+    """SBC ranks of θ* ~ N(0, 1), y ~ N(θ*, 1), among 99 draws of N(y/2, 1/2).
+
+    A sign of −1 flips the posterior, which is then wrong.
+    """
+    rng = np.random.default_rng(seed)
+    truth = rng.standard_normal(n_sims)
+    y = truth + rng.standard_normal(n_sims)
+    draws = sign * (0.5 * y + np.sqrt(0.5) * rng.standard_normal((99, n_sims)))
+    return calibration_ranks(draws, truth)
+
+
+class TestCalibrationRanks:
+    def test_counts_draws_below(self) -> None:
+        draws = noise(170, 9, 3, 4)
+        truth = noise(171, 3, 4)
+        out = calibration_ranks(draws, truth)
+        assert out.dtype == np.float64
+        assert_matches_oracle(out, (draws < truth).sum(axis=0), rtol=0.0)
+        moved = calibration_ranks(np.moveaxis(draws, 0, -1), truth, member_axis=-1)
+        assert_matches_oracle(moved, out, rtol=0.0)
+
+    def test_histogram_is_rank_histogram(self) -> None:
+        draws, truth = noise(172, 99, 200), noise(173, 200)
+        ranks = calibration_ranks(draws, truth).astype(int)
+        counts = np.bincount(ranks, minlength=100)
+        assert_matches_oracle(counts, rank_histogram(draws, truth), rtol=0.0)
+
+    def test_ties_and_nan(self) -> None:
+        draws = np.asarray([[1.0, 1.0], [2.0, np.nan], [0.0, 0.0]])
+        out = calibration_ranks(draws, np.asarray([1.0, 0.5]))
+        # a draw equal to the truth is not below it
+        assert float(out[0]) == 1.0
+        assert np.isnan(out[1])
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValidationError, match="axis"):
+            calibration_ranks(np.ones((3, 2)), np.ones(2), member_axis=2)
+
+    def test_backends_and_precision(self) -> None:
+        draws, truth = noise(174, 7, 2, 5), noise(175, 2, 5)
+        assert_backends_agree(calibration_ranks, draws, truth)
+        assert_traces(calibration_ranks, draws[None], truth[None])
+        assert_refuses_dataarrays(calibration_ranks, draws, truth)
+
+
+class TestRankUniformity:
+    def test_matches_kstest(self) -> None:
+        stats = pytest.importorskip("scipy.stats")
+        draws, truth = noise(176, 99, 200), noise(177, 200)
+        ranks = calibration_ranks(draws, truth)
+        jitter = np.random.default_rng(0).uniform(size=200)
+        out = rank_uniformity(ranks, 99, jitter)
+        positions = (ranks + jitter) / 100.0
+        expected = stats.kstest(positions, "uniform")
+        assert out.n_cases == 200
+        assert float(out.statistic) == pytest.approx(expected.statistic, rel=1e-12)
+        p_value = stats.kstwo.sf(out.statistic, out.n_cases)
+        assert float(p_value) == pytest.approx(expected.pvalue, rel=1e-12)
+
+    def test_finds_a_flipped_posterior(self) -> None:
+        stats = pytest.importorskip("scipy.stats")
+        jitter = np.random.default_rng(1).uniform(size=300)
+
+        def p_value(sign: float) -> float:
+            out = rank_uniformity(sbc_ranks(2, 300, sign), 99, jitter)
+            return float(stats.kstwo.sf(out.statistic, out.n_cases))
+
+        # the right posterior: p is uniform, so it is below 0.01 once in a hundred
+        # seeds; the flipped one is rejected at any seed (p ≈ 1e-12 in #74)
+        assert p_value(1.0) > 0.01
+        assert p_value(-1.0) < 1e-6
+
+    def test_bounds_axis_and_nan(self) -> None:
+        ranks = np.floor(10.0 * np.random.default_rng(2).uniform(size=(40, 3)))
+        jitter = np.random.default_rng(3).uniform(size=(40, 3))
+        out = rank_uniformity(ranks, 9, jitter)
+        assert out.statistic.shape == (3,)
+        assert ((out.statistic >= 0.0) & (out.statistic <= 1.0)).all()
+        along = rank_uniformity(ranks.T, 9, jitter.T, axis=-1)
+        assert_matches_oracle(along.statistic, out.statistic, rtol=0.0)
+        ranks[5, 1] = np.nan
+        gap = rank_uniformity(ranks, 9, jitter).statistic
+        assert np.isnan(gap[1])
+        assert np.isfinite(gap[[0, 2]]).all()
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValidationError, match="n_draws"):
+            rank_uniformity(np.zeros(4), -1, np.zeros(4))
+        with pytest.raises(ValidationError, match="n_draws"):
+            rank_uniformity(np.zeros(4), 2.5, np.zeros(4))  # type: ignore[arg-type]
+        with pytest.raises(ValidationError, match="shape"):
+            rank_uniformity(np.zeros(4), 3, np.zeros(5))
+        with pytest.raises(ValidationError, match="axis"):
+            rank_uniformity(np.zeros(4), 3, np.zeros(4), axis=1)
+
+    def test_backends_and_precision(self) -> None:
+        def of(ranks: Any, jitter: Any) -> Any:
+            return rank_uniformity(ranks, 9, jitter, axis=-1).statistic
+
+        ranks = np.floor(10.0 * np.random.default_rng(4).uniform(size=(3, 30)))
+        jitter = np.random.default_rng(5).uniform(size=(3, 30))
+        assert_backends_agree(of, ranks, jitter)
+        assert_traces(of, ranks[None], jitter[None])
+        assert_refuses_dataarrays(of, ranks, jitter)
