@@ -30,6 +30,7 @@ __all__ = [
     "neutral_layer_under_inversion",
     "pure_strain",
     "reliable_ensemble",
+    "scoringrules_twcrps",
     "sinusoid",
     "sklearn_pca",
     "solid_body_plane",
@@ -380,6 +381,27 @@ def xrft_power_spectrum(
         )
     out = out.transpose(*dims[:-1], "freq_x")
     return out["freq_x"].values, out.values
+
+
+def scoringrules_twcrps(
+    observation: Any, ensemble: Any, threshold: float
+) -> np.ndarray:
+    """scoringrules' threshold-weighted CRPS of each case, the biased one.
+
+    Args:
+        observation: One value per case.
+        ensemble: Cases × members.
+        threshold: t of the weight 1[z ≥ t].
+    """
+    sr = pytest.importorskip("scoringrules")
+    out = sr.twcrps_ensemble(
+        np.asarray(observation),
+        np.asarray(ensemble),
+        a=threshold,
+        m_axis=-1,
+        estimator="nrg",
+    )
+    return np.asarray(out)
 
 
 def xskillscore_crps(observation: Any, ensemble: Any) -> np.ndarray:

@@ -44,6 +44,7 @@ counts = rank_histogram(ensemble, reference, valid=ocean)  # flat
 - **`spread_skill`** has the factor ((E + 1)/E)^½ for the error of a mean of E members.
 - **`rank_histogram`** shares ties evenly over the tied slots, so rain, which is mostly 0, does not pile up in slot 0.
 - **`coverage`** works on the same slots, not on interpolated quantiles, so its expected value is the level for any number of members. The interval between interpolated 5 % and 95 % quantiles of 5 members holds 62 % of the references.
+- **`threshold_weighted_crps`** scores only what lies above a threshold t: it is the CRPS of max(x, t) against max(y, t), so an ensemble that is right in the bulk and wrong in the tail cannot hide behind the bulk. With t below every value it is the CRPS.
 - **`energy_score`** is the CRPS of whole vectors or fields: it sees whether their elements vary together, which the mean of the CRPS does not.
 - **`reliability`** bins probabilities against events: calibrated ones lie on the diagonal.
 

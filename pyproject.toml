@@ -61,6 +61,7 @@ oracles = [
     "functax[jax] @ git+https://github.com/jejjohnson/functax@v0.0.13",
     "metpy>=1.6",
     "scikit-learn>=1.5",
+    "scoringrules>=0.8",
     "xrft>=1.0",
     "xskillscore>=0.0.26",
 ]
