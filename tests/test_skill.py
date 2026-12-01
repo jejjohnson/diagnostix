@@ -56,6 +56,7 @@ from diagnostix.skill import (
     rmse,
     spread_skill,
     threshold_weighted_crps,
+    triple_collocation,
 )
 from diagnostix.spectra import isotropic_spectrum, power_spectrum
 
@@ -1415,3 +1416,114 @@ class TestDieboldMariano:
                 diebold_mariano(a, a, power=power)
         with pytest.raises(ValidationError, match="no axis 1"):
             diebold_mariano(a, a, axis=1)
+
+
+def orthonormal_rows(seed: int, rows: int, n: int) -> np.ndarray:
+    """Rows of mean 0 whose sample covariances (N − 1) are exactly the identity."""
+    draws = noise(seed, n, rows)
+    q, _ = np.linalg.qr(draws - draws.mean(axis=0))
+    return q.T * np.sqrt(n - 1.0)
+
+
+class TestTripleCollocation:
+    SIGMA = np.asarray([0.5, 1.0, 0.8])
+    BETA = np.asarray([1.0, 2.0, 0.5])
+
+    def triplet(self, t: Any, e: Any) -> list[Any]:
+        pairs = zip(self.BETA, self.SIGMA, e, strict=True)
+        return [3.0 + b * t + s * one for b, s, one in pairs]
+
+    def test_the_closed_form(self) -> None:
+        # a signal and errors that are exactly uncorrelated in the sample: the
+        # covariances are those of the model, so the estimates are exact
+        t, *e = orthonormal_rows(150, 4, 50)
+        out = triple_collocation(*self.triplet(t, e))
+        assert_matches_oracle(out.error_variance, self.SIGMA**2, rtol=1e-12)
+        assert_matches_oracle(out.sensitivity, self.BETA / self.BETA[0], rtol=1e-12)
+        signal = self.BETA**2
+        assert_matches_oracle(out.snr, signal / (signal + self.SIGMA**2), rtol=1e-12)
+
+    def test_recovers_sampled_errors(self) -> None:
+        # N = 10⁵: over 100 seeds the relative spread of every estimate is below
+        # 1.7 %, so 7 % is four standard deviations
+        t, *e = noise(151, 4, 100_000)
+        out = triple_collocation(*self.triplet(t, e))
+        assert_matches_oracle(out.error_variance, self.SIGMA**2, rtol=0.07)
+        assert_matches_oracle(out.sensitivity, self.BETA, rtol=0.07)
+
+    def test_the_covariances_of_numpy(self) -> None:
+        x, y, z = noise(152, 3, 40) + noise(153, 40)
+        c = np.cov(np.stack([x, y, z]))
+        out = triple_collocation(x, y, z)
+        expected = [
+            c[0, 0] - c[0, 1] * c[0, 2] / c[1, 2],
+            c[1, 1] - c[0, 1] * c[1, 2] / c[0, 2],
+            c[2, 2] - c[0, 2] * c[1, 2] / c[0, 1],
+        ]
+        assert_matches_oracle(out.error_variance, expected, rtol=1e-12)
+        expected_snr = c[0, 1] * c[0, 2] / (c[0, 0] * c[1, 2])
+        assert float(out.snr[0]) == pytest.approx(expected_snr, rel=1e-12)
+
+    def test_rescaling_one(self) -> None:
+        x, y, z = noise(154, 3, 60) + noise(155, 60)
+        out = triple_collocation(x, y, z)
+        scaled = triple_collocation(x, 3.0 * y, z)
+        expected = out.error_variance * np.asarray([1.0, 9.0, 1.0])
+        assert_matches_oracle(scaled.error_variance, expected, rtol=1e-12)
+        assert_matches_oracle(scaled.snr, out.snr, rtol=1e-12)
+
+    def test_no_common_signal(self) -> None:
+        a = np.asarray([1.0, -1.0, 1.0, -1.0])
+        b = np.asarray([1.0, 1.0, -1.0, -1.0])
+        out = triple_collocation(a, b, a + b)
+        for field in (out.error_variance, out.sensitivity, out.snr):
+            assert np.isnan(field).all()
+        one = triple_collocation(a[:1], b[:1], a[:1])
+        assert np.isnan(one.error_variance).all()
+
+    def test_axis_and_valid(self) -> None:
+        x, y, z = noise(156, 3, 4, 30) + noise(157, 4, 30)
+        out = triple_collocation(x, y, z, axis=-1)
+        assert out.error_variance.shape == (3, 4)
+        one = triple_collocation(x[2], y[2], z[2])
+        assert_matches_oracle(out.error_variance[:, 2], one.error_variance, rtol=1e-12)
+        # a case dropped from one is dropped from all three
+        valid = np.ones(30, dtype=bool)
+        valid[[3, 7]] = False
+        y_gap = y[0].copy()
+        y_gap[3] = np.nan
+        masked = triple_collocation(x[0], y_gap, z[0], valid=valid)
+        kept = triple_collocation(x[0, valid], y[0, valid], z[0, valid])
+        assert_matches_oracle(masked.error_variance, kept.error_variance, rtol=1e-12)
+        unmasked = triple_collocation(x[0], y_gap, z[0])
+        assert np.isnan(unmasked.error_variance).all()
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValidationError, match="axis"):
+            triple_collocation(np.ones(4), np.ones(4), np.ones(4), axis=1)
+
+    def test_backends_and_precision(self) -> None:
+        def of(x: Any, y: Any, z: Any, valid: Any) -> Any:
+            out = triple_collocation(x, y, z, axis=-1, valid=valid)
+            return out.error_variance, out.sensitivity, out.snr
+
+        x, y, z = noise(158, 3, 2, 25) + noise(159, 2, 25)
+        valid = noise(160, 2, 25) > -1.0
+        assert_backends_agree(of, x, y, z, valid, rtol32=1e-4)
+        assert_traces(of, x[None], y[None], z[None], valid[None])
+        assert_refuses_dataarrays(of, x, y, z, valid)
+
+    @needs_jax
+    def test_gradients(self) -> None:
+        x, y, z = noise(161, 3, 20) + noise(162, 20)
+        assert_grad_matches_fd(lambda x: triple_collocation(x, y, z).error_variance, x)
+        valid = np.ones(20, dtype=bool)
+        valid[5] = False
+        x_gap = x.copy()
+        x_gap[5] = np.nan
+        assert_finite_gradient(
+            lambda x: triple_collocation(x, y, z, valid=valid).snr, x_gap, where=valid
+        )
+        a = np.asarray([1.0, -1.0, 1.0, -1.0])
+        b = np.asarray([1.0, 1.0, -1.0, -1.0])
+        assert_finite_gradient(lambda a: triple_collocation(a, b, a + b).snr, a)

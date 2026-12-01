@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from diagnostix._src.skill.collocation import TripleCollocation, triple_collocation
 from diagnostix._src.skill.comparison import DieboldMariano, diebold_mariano
 from diagnostix._src.skill.ensemble import (
     SpreadSkill,
@@ -43,6 +44,7 @@ __all__ = [
     "PSDScore",
     "Reliability",
     "SpreadSkill",
+    "TripleCollocation",
     "band_rmse",
     "bias",
     "correlation",
@@ -64,4 +66,5 @@ __all__ = [
     "rmse",
     "spread_skill",
     "threshold_weighted_crps",
+    "triple_collocation",
 ]
