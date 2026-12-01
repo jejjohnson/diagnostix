@@ -29,6 +29,7 @@ from diagnostix._src.skill.ensemble import (
     spread_skill,
     threshold_weighted_crps,
 )
+from diagnostix._src.skill.parametric import crps_gaussian, crps_quadrature
 from diagnostix._src.skill.physical import (
     density_inversion_fraction,
     geostrophic_imbalance,
@@ -39,9 +40,13 @@ from diagnostix._src.skill.pointwise import (
     bias,
     correlation,
     mae,
+    mape,
+    median_absolute_error,
     nrmse_score,
     r2_score,
+    regression_slope,
     rmse,
+    smape,
 )
 from diagnostix._src.skill.probability import (
     ROC,
@@ -95,6 +100,8 @@ __all__ = [
     "coverage",
     "critical_success_index",
     "crps",
+    "crps_gaussian",
+    "crps_quadrature",
     "density_inversion_fraction",
     "diebold_mariano",
     "discrimination",
@@ -107,6 +114,8 @@ __all__ = [
     "gradient_difference",
     "heidke_skill_score",
     "mae",
+    "mape",
+    "median_absolute_error",
     "multicategory_table",
     "nrmse_score",
     "odds_ratio",
@@ -121,11 +130,13 @@ __all__ = [
     "rank_histogram",
     "rank_uniformity",
     "ranked_probability_score",
+    "regression_slope",
     "reliability",
     "resolved_scale",
     "rms_divergence",
     "rmse",
     "roc",
+    "smape",
     "spread_skill",
     "success_ratio",
     "threshold_brier_score",
