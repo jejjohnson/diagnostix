@@ -1,4 +1,4 @@
-"""Scores of physical consistency: balance, divergence, stratification."""
+"""Scores of physical consistency: balance, divergence, stratification, PV drift."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from pipekit_array.arrays import (
 from diagnostix._src.columns.levels import column_inputs
 from diagnostix._src.grids import grid_inputs
 from diagnostix._src.kinematics.geostrophy import geostrophic_residual
+from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.moments import Cells, root
 from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
@@ -26,6 +27,7 @@ from diagnostix.exceptions import ValidationError
 __all__ = [
     "density_inversion_fraction",
     "geostrophic_imbalance",
+    "pv_drift",
     "qg_balance_residual",
     "rms_divergence",
 ]
@@ -291,3 +293,56 @@ def _wet_cells(
 def _wet(xp: ModuleType, wet: Any, values: Any) -> Any:
     """Values with 0 in the dry cells."""
     return values if wet is None else xp.where(wet, values, xp.zeros_like(values))
+
+
+def pv_drift(
+    pv: ArrayLike,
+    *,
+    trajectory_axis: int = 0,
+    time_axis: int = -1,
+) -> Any:
+    """How far potential vorticity drifts along trajectories, relative to its size.
+
+    D = ⟨σₜ(q) / ⟨|q|⟩ₜ⟩, with σₜ the standard deviation along each trajectory
+    (ddof 0), ⟨·⟩ₜ the mean along it, and the outer mean over the trajectories.
+    Without friction or heating PV is conserved along a trajectory, so a model
+    that resolves the flow scores near 0.
+
+    A trajectory whose PV is 0 throughout says nothing and is left out of the
+    mean.
+
+    Args:
+        pv: q along each trajectory, in any unit.
+        trajectory_axis: The axis of the trajectories.
+        time_axis: The axis of the times, in order.
+
+    Returns:
+        D, without unit, without both axes. NaN where a value is NaN, or no
+        trajectory has PV.
+
+    Raises:
+        BackendError: If ``pv`` is a DataArray or of another library.
+        ValidationError: If an axis does not exist, or the two are the same.
+
+    Examples:
+        >>> pv = [[2.0, 2.0, 2.0], [1.0, 2.0, 3.0], [0.0, 0.0, 0.0]]
+        >>> round(float(pv_drift(pv)), 6)  # (0 + (2/3)^½ / 2) / 2
+        0.204124
+    """
+    xp, (q,) = floating_inputs(pv)
+    require_axis(q, trajectory_axis)
+    require_axis(q, time_axis)
+    if trajectory_axis % q.ndim == time_axis % q.ndim:
+        msg = f"the trajectory and time axes must differ, got {trajectory_axis}"
+        raise ValidationError(msg)
+    q = xp.moveaxis(q, (trajectory_axis, time_axis), (-2, -1))
+    mean = xp.mean(q, axis=-1, keepdims=True)
+    # σₜ(q), ddof 0
+    spread = root(xp, xp.mean((q - mean) ** 2, axis=-1))
+    size = xp.mean(xp.abs(q), axis=-1)
+    some = size != 0.0
+    drift = divide_or_nan(spread, size, xp)
+    # ⟨·⟩ over the trajectories that have PV; a NaN stays
+    cells = Cells(xp, xp.astype(some, q.dtype), -1)
+    kept = xp.where(some, drift, xp.zeros_like(drift))
+    return cells.mean(kept)
