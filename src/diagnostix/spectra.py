@@ -24,6 +24,12 @@ from diagnostix._src.spectra.power import (
     power_spectrum_2d,
 )
 from diagnostix._src.spectra.rotary import RotarySpectrum, rotary_spectrum
+from diagnostix._src.spectra.segmented import (
+    segment_signal,
+    segmented_coherence,
+    segmented_csd,
+    segmented_psd,
+)
 from diagnostix._src.spectra.shape import integral_scale, spectral_slope
 from diagnostix._src.spectra.wavelet import (
     WaveletTransform,
@@ -53,6 +59,10 @@ __all__ = [
     "power_spectrum",
     "power_spectrum_2d",
     "rotary_spectrum",
+    "segment_signal",
+    "segmented_coherence",
+    "segmented_csd",
+    "segmented_psd",
     "spectral_slope",
     "wavelet_power_2d",
     "wavelet_significance",
