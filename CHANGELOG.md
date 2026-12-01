@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.10](https://github.com/jejjohnson/diagnostix/compare/v0.0.9...v0.0.10) (2026-12-01)
+
+
+### Features
+
+* **skill:** the threshold-weighted CRPS of an ensemble ([#82](https://github.com/jejjohnson/diagnostix/issues/82)) ([c316222](https://github.com/jejjohnson/diagnostix/commit/c316222029afa21e6efaeba9b4f22e7f4fe399b6)), closes [#81](https://github.com/jejjohnson/diagnostix/issues/81)
+
 ## [0.0.9](https://github.com/jejjohnson/diagnostix/compare/v0.0.8...v0.0.9) (2026-11-27)
 
 
