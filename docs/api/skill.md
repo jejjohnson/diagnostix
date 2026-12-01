@@ -199,8 +199,6 @@ inversions = density_inversion_fraction(rho, -depth, axis=0, valid=wet)
 
 `pv_drift` is the mean over trajectories of std(q)/mean(|q|) along each, 0 for conserved potential vorticity; it needs only the PV along the trajectories, not the run.
 
-`pv_drift` is the mean over trajectories of std(q)/mean(|q|) along each, 0 for conserved potential vorticity; it needs only the PV along the trajectories, not the run.
-
 ## Two methods
 
 Whether one method's errors are smaller by more than chance, with the correlation of the errors of an h-step forecast counted:
