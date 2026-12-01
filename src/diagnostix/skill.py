@@ -40,10 +40,12 @@ from diagnostix._src.skill.parametric import crps_gaussian, crps_quadrature
 from diagnostix._src.skill.physical import (
     density_inversion_fraction,
     geostrophic_imbalance,
+    pv_drift,
     qg_balance_residual,
     rms_divergence,
 )
 from diagnostix._src.skill.pointwise import (
+    RMSESkill,
     bias,
     correlation,
     mae,
@@ -53,6 +55,7 @@ from diagnostix._src.skill.pointwise import (
     r2_score,
     regression_slope,
     rmse,
+    rmse_skill,
     smape,
 )
 from diagnostix._src.skill.probability import (
@@ -81,9 +84,15 @@ from diagnostix._src.skill.significance import (
 )
 from diagnostix._src.skill.spectral import (
     PSDScore,
+    PSDScore2D,
+    WaveletPSDScore,
     band_rmse,
     psd_score,
+    psd_score_2d,
     resolved_scale,
+    segmented_psd_score,
+    wavelet_psd_score,
+    wavelet_resolved_scale,
 )
 from diagnostix._src.skill.structural import (
     PhaseShift,
@@ -99,13 +108,16 @@ __all__ = [
     "Discrimination",
     "HalfwidthTest",
     "PSDScore",
+    "PSDScore2D",
     "PhaseShift",
+    "RMSESkill",
     "ROC",
     "RankUniformity",
     "Reliability",
     "SignTest",
     "SpreadSkill",
     "TripleCollocation",
+    "WaveletPSDScore",
     "accuracy",
     "adjust_pvalues",
     "band_rmse",
@@ -145,6 +157,8 @@ __all__ = [
     "probability_of_detection",
     "probability_of_false_detection",
     "psd_score",
+    "psd_score_2d",
+    "pv_drift",
     "qg_balance_residual",
     "r2_score",
     "rank_histogram",
@@ -155,7 +169,9 @@ __all__ = [
     "resolved_scale",
     "rms_divergence",
     "rmse",
+    "rmse_skill",
     "roc",
+    "segmented_psd_score",
     "sign_test",
     "smape",
     "spread_skill",
@@ -163,4 +179,6 @@ __all__ = [
     "threshold_brier_score",
     "threshold_weighted_crps",
     "triple_collocation",
+    "wavelet_psd_score",
+    "wavelet_resolved_scale",
 ]

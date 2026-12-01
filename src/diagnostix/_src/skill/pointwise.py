@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, Literal
 
-from pipekit_array.arrays import divide_or_nan
+from jaxtyping import Float
+from pipekit_array.arrays import divide_or_nan, register_record
 
+from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.moments import (
     Axis,
     Cells,
@@ -18,6 +21,7 @@ from diagnostix.exceptions import ValidationError
 
 
 __all__ = [
+    "RMSESkill",
     "bias",
     "correlation",
     "mae",
@@ -27,8 +31,29 @@ __all__ = [
     "r2_score",
     "regression_slope",
     "rmse",
+    "rmse_skill",
     "smape",
 ]
+
+
+@register_record
+@dataclasses.dataclass(frozen=True, eq=False)
+class RMSESkill:
+    """The RMSE summary of a mapping: its score, its stability, and its maps.
+
+    Attributes:
+        score_per_time: 1 − RMSE/RMS over space at each time.
+        rmse_per_cell: The RMSE over time at each cell, in the unit of the
+            fields.
+        score: µ = 1 − RMSE/RMS over space and time, the leaderboard score.
+        stability: σₜ, the standard deviation over time of ``score_per_time``
+            (ddof 0).
+    """
+
+    score_per_time: Float[Any, "... time"]
+    rmse_per_cell: Float[Any, "..."]
+    score: Float[Any, "..."]
+    stability: Float[Any, "..."]
 
 
 def rmse(
@@ -458,6 +483,79 @@ def regression_slope(
     safe = xp.where(defined, variance, xp.ones_like(variance))
     slope = cells.mean(p * r) / safe
     return xp.where(defined, slope, xp.full_like(slope, xp.nan))
+
+
+def rmse_skill(
+    prediction: ArrayLike,
+    reference: ArrayLike,
+    *,
+    space_axes: int | tuple[int, ...] = (-2, -1),
+    time_axis: int = 0,
+    weights: ArrayLike | None = None,
+    valid: ArrayLike | None = None,
+) -> RMSESkill:
+    """The RMSE scores of a mapping, as the ocean data challenges report them.
+
+    µ = 1 − RMSE/RMS over every cell and time, and σₜ the standard deviation
+    (ddof 0) over time of 1 − RMSE/RMS over space at each time: how good a map
+    is, and how steadily. Each is `nrmse_score` with ``normalise="rms"``; the
+    RMSE map is `rmse` over time.
+
+    Args:
+        prediction: ŷ, of shape (…, time, …, space, …).
+        reference: y, as in `rmse`.
+        space_axes: The axis or axes of space.
+        time_axis: The axis of time, not one of ``space_axes``.
+        weights: w, as in `rmse`, such as cell areas.
+        valid: Which cells to use, as in `rmse`.
+
+    Returns:
+        The four: the per-time score without ``space_axes``, the RMSE map
+        without ``time_axis``, and µ and σₜ without either. σₜ is NaN where a
+        time has no valid cell.
+
+    Raises:
+        BackendError: If an argument is a DataArray or of another library.
+        ValidationError: If an axis does not exist, or time is one of space.
+        ValueError: If ``valid`` is not boolean.
+
+    Examples:
+        >>> import numpy as np
+        >>> y = np.asarray([[1.0, -1.0], [2.0, -2.0]])  # (time, x)
+        >>> out = rmse_skill(y + 0.5, y, space_axes=-1)
+        >>> out.score_per_time, out.rmse_per_cell
+        (array([0.5 , 0.75]), array([0.5, 0.5]))
+        >>> round(float(out.score), 12), float(out.stability)
+        (0.683772233983, 0.125)
+    """
+    space = (space_axes,) if isinstance(space_axes, int) else tuple(space_axes)
+    xp, p, _, _ = paired_inputs(prediction, reference, weights, valid, None)
+    ndim = p.ndim
+    for one in (*space, time_axis):
+        require_axis(p, one)
+    space = tuple(sorted({one % ndim for one in space}))
+    time = time_axis % ndim
+    if time in space:
+        msg = f"'time_axis' must not be one of 'space_axes', got {time_axis}"
+        raise ValidationError(msg)
+    options = {"weights": weights, "valid": valid}
+    per_time = nrmse_score(
+        prediction, reference, normalise="rms", axis=space, **options
+    )
+    per_cell = rmse(prediction, reference, axis=time, **options)
+    score = nrmse_score(
+        prediction, reference, normalise="rms", axis=(time, *space), **options
+    )
+    # σₜ, ddof 0, along the time axis of the per-time score
+    along = time - sum(one < time for one in space)
+    centred = per_time - xp.mean(per_time, axis=along, keepdims=True)
+    stability = root(xp, xp.mean(centred**2, axis=along))
+    return RMSESkill(
+        score_per_time=per_time,
+        rmse_per_cell=per_cell,
+        score=score,
+        stability=stability,
+    )
 
 
 def _pooled_last(cells: Cells, values: Any) -> tuple[Any, Any]:
