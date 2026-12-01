@@ -25,6 +25,7 @@ score = nrmse_score(prediction, reference, weights=area, valid=ocean)
 - **A perfect prediction** has a gradient of 0, also for `rmse`, whose square root has none there by itself.
 - **A constant reference** has no correlation (NaN), and `r2_score` and `nrmse_score` of 1 for a perfect prediction and −∞ for any other.
 - **Robust and relative scores.** `median_absolute_error` is the weighted median of |ŷ − y|, interpolated at half the weight, so with equal weights it is NumPy's median; it does not run on dask, which has no `take_along_axis`. `mape` and `smape` are fractions (times 100 for percent); `smape` is xskillscore's |ŷ − y| / (|ŷ| + |y|), in [0, 1].
+- **`rmse_skill`** is the summary of the ocean data challenges: µ = 1 − RMSE/RMS over space and time, the stability σₜ of the per-time score (ddof 0), and the per-time score and RMSE map behind them.
 - **`regression_slope`** is the least-squares slope of the prediction on the reference: 1 for the right amplitude, below 1 for a prediction that is too smooth. It is the correlation times the ratio of the standard deviations, NaN for a constant reference.
 
 ## Ensembles
@@ -135,6 +136,32 @@ by_band = band_rmse(maps, truth, 10e3, bands)
 
 The resolved wavelength is interpolated in log k, and is `NaN` where the score never falls to the level. The squares of `band_rmse` over bands that cover every wavenumber add up to the mean square error; it filters a periodic box and tapers nothing.
 
+The same ratio has three more spectra under it, so each PSD score of xrops is one call:
+
+```python
+from diagnostix.skill import (
+    psd_score_2d,
+    resolved_scale,
+    segmented_psd_score,
+    wavelet_psd_score,
+    wavelet_resolved_scale,
+)
+from diagnostix.spectra import segment_signal
+
+# a section (lat, time, lon): the wavenumber–frequency score, averaged over lat
+plane = psd_score_2d(section, truth_section, (dt, dx), average=0)
+# where in a map, and at which scale: a wavelet spectrum about each point
+local = wavelet_psd_score(ssh, truth, 10e3, scales=[40e3, 80e3, 160e3, 320e3])
+wavelength_map = wavelet_resolved_scale(local)  # m, NaN where no scale is trusted
+# along a track with gaps: Welch spectra over the whole windows
+track = segmented_psd_score(along, truth_along, fs=1 / 7.0, npt=128, gap_indices=gaps)
+wavelength = resolved_scale(track)  # km
+```
+
+- **`psd_score_2d`** is the two-sided score of `power_spectrum_2d` over the last two axes. The space–time summary of the data challenges keeps the quadrant where both wavenumbers are positive; the contour where it crosses a level (`resolved_scale_2d` in xrops) needs a contour finder and stays with xrops.
+- **`wavelet_psd_score`** is NaN where a point is not trusted at a scale: inside the spectrum's cone by default (`LocalSpectrum.inside_cone`), or the mask given as `trusted`. `wavelet_resolved_scale` crosses the score from the largest trusted scale down, and has no crossing where the largest is already below the level.
+- **`segmented_psd_score`** leaves a window out of both spectra where either series has a gap. For the score of each window, as xrops keeps them to average by region, give the windows of `segment_signal` as rows.
+
 ## Structure
 
 A field that is right but a little displaced, an eddy 20 km off, scores badly point by point. `gradient_difference` compares the gradients of two fields instead, so a constant offset cancels, and `phase_shift_error` finds the whole-cell shift that best aligns them.
@@ -169,6 +196,8 @@ inversions = density_inversion_fraction(rho, -depth, axis=0, valid=wet)
 ```
 
 `geostrophic_imbalance` and `rms_divergence` are means over the wet cells weighted by area, on a collocated grid, and their gradients are 0 at a balanced and at a non-divergent flow. `qg_balance_residual` compares a potential vorticity with that of its own streamfunction, on the Cartesian C-grid of `gridax.qg_potential_vorticity`. A resting state has no imbalance (`NaN`).
+
+`pv_drift` is the mean over trajectories of std(q)/mean(|q|) along each, 0 for conserved potential vorticity; it needs only the PV along the trajectories, not the run.
 
 ## Two methods
 
