@@ -30,6 +30,7 @@ smooth = reconstruct(out, a)
 - **Weights are not normalised.** c times the weights gives modes over √c and principal components times it; the shares and the reconstruction do not change. `project` needs the weights and the mask the modes were made with.
 - **Gradients** of the shares are finite for distinct singular values. Those of the modes grow without bound as two of them meet.
 - **Large fields.** The cost is a full decomposition of T × C numbers. A randomised one, as gaussx has, is the caller's.
+- **The basis is functax's.** The patterns and their singular values come from `functax.basis.eigen.eof_basis`; diagnostix adds the valid cells, the signs, the principal components and the shares. `eofs` runs on NumPy and JAX, the arrays functax takes, and refuses others; `project` and `reconstruct` run on any array library.
 
 ::: diagnostix.eofs
     options:

@@ -1,4 +1,9 @@
-"""Area-weighted empirical orthogonal functions, and fields in terms of them."""
+"""Area-weighted empirical orthogonal functions, and fields in terms of them.
+
+The patterns and their singular values are `functax.basis.eigen.eof_basis`;
+diagnostix keeps the valid cells, the signs, the principal components, the
+explained variance, projection and reconstruction.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +13,7 @@ from types import ModuleType
 from typing import Any
 
 import numpy as np
+from functax.basis.eigen import eof_basis
 from jaxtyping import Bool, Float, Int
 from pipekit_array.arrays import (
     boolean_like,
@@ -17,6 +23,7 @@ from pipekit_array.arrays import (
     table_like,
 )
 
+from diagnostix._src.functax_calls import functax_errors, require_functax_namespace
 from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
 
@@ -52,9 +59,10 @@ def eofs(
 ) -> EOFs:
     """The leading area-weighted EOFs of an anomaly field.
 
-    X diag(√w) = U Σ Vᵀ, the thin singular value decomposition; the modes are V
-    with √w divided out, the principal components U Σ, and mode m explains the
-    share σₘ² / ∑ⱼ σⱼ².
+    X diag(√w) = U Σ Vᵀ, the thin singular value decomposition of
+    `functax.basis.eigen.eof_basis`; the modes are V with √w divided out, the
+    principal components U Σ = X diag(w) e, and mode m explains the share
+    σₘ² / ∑ⱼ σⱼ², with ∑ⱼ σⱼ² = ∑ w x².
 
     Nothing is centred: ``anomaly`` and ``detrend`` of ``diagnostix.climate`` come
     first. The weights are not normalised; c times the weights gives modes over
@@ -78,10 +86,10 @@ def eofs(
         The modes, their principal components and the shares they explain.
 
     Raises:
-        BackendError: If an array is a DataArray or of another library.
+        BackendError: If an array is a DataArray, or neither NumPy nor JAX.
         ValidationError: If ``anomaly`` has no grid, ``n_modes`` is out of range,
-            ``weights`` or ``valid`` does not broadcast to the grid, or ``valid``
-            leaves no cell.
+            ``weights`` or ``valid`` does not broadcast to the grid, a concrete
+            weight is negative, or ``valid`` leaves no cell.
         ValueError: If ``valid`` is not boolean.
 
     Examples:
@@ -103,6 +111,7 @@ def eofs(
         array([1.])
     """
     xp, (x, *given) = floating_inputs(anomaly, *_present(weights))
+    require_functax_namespace(xp, "eofs")
     if x.ndim < 2:
         msg = f"'anomaly' must have a time axis and a grid, got shape {x.shape}"
         raise ValidationError(msg)
@@ -118,21 +127,23 @@ def eofs(
     x = cells.take(xp, x)
     w = cells.weights(xp, given, x)
     positive = w > 0
-    # √w and its inverse, both with a finite gradient where w is 0
-    root = xp.sqrt(xp.where(positive, w, xp.ones_like(w)))
-    used = xp.where(positive, x * root, xp.zeros_like(x))
+    used = xp.where(positive, x, xp.zeros_like(x))
     # NumPy's decomposition raises for a NaN and JAX's does not
     finite = xp.all(xp.isfinite(used))
     used = xp.where(finite, used, xp.zeros_like(used))
-    # X diag(√w) = U Σ Vᵀ
-    u, sigma, v_transposed = xp.linalg.svd(used, full_matrices=False)
-    modes = v_transposed[:n_modes, :] / root
-    modes = xp.where(positive, modes, xp.zeros_like(modes))
+    with functax_errors():
+        # X diag(√w) = U Σ Vᵀ, and the patterns diag(√w)⁻¹ V, 0 where w is 0
+        patterns, sigma = eof_basis(used, n_modes, center=False, weights=w)
+    modes = xp.matrix_transpose(patterns)
     sign = _sign_of_largest(xp, modes)
-    amplitudes = u[:, :n_modes] * sigma[:n_modes] * sign
+    modes = modes * sign[:, None]
+    # a = X diag(w) e = U Σ
+    amplitudes = xp.matmul(used * w, xp.matrix_transpose(modes))
+    # ∑ⱼ σⱼ² = ‖X diag(√w)‖², over the cells of positive weight
+    total = xp.sum(w * used**2)
     # λₘ = σₘ² / ∑ⱼ σⱼ²
-    share = divide_or_nan(sigma[:n_modes] ** 2, xp.sum(sigma**2), xp)
-    modes = xp.where(positive, modes * sign[:, None], xp.full_like(modes, xp.nan))
+    share = divide_or_nan(sigma**2, total, xp)
+    modes = xp.where(positive, modes, xp.full_like(modes, xp.nan))
     modes, amplitudes, share = (
         xp.where(finite, part, xp.full_like(part, xp.nan))
         for part in (modes, amplitudes, share)

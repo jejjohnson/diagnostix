@@ -7,7 +7,12 @@ from typing import Any
 import gridax
 import numpy as np
 import pytest
-from _backends import assert_backends_agree, assert_refuses_dataarrays, needs_jax
+from _backends import (
+    FUNCTAX_KINDS,
+    assert_backends_agree,
+    assert_refuses_dataarrays,
+    needs_jax,
+)
 from _oracles import functax_eofs, sklearn_pca, two_patterns
 from hypothesis import given, settings, strategies as st
 from pipekit_array.testing import (
@@ -17,7 +22,7 @@ from pipekit_array.testing import (
     assert_traces,
 )
 
-from diagnostix import ValidationError
+from diagnostix import BackendError, ValidationError
 from diagnostix.eofs import EOFs, eofs, project, reconstruct
 
 
@@ -193,7 +198,7 @@ class TestEofs:
         # well separated singular values, for float32
         x = noise(9, 8, 4, 6) * np.exp(-np.arange(8.0))[:, None, None]
         w = 0.5 + np.random.default_rng(10).random((4, 6))
-        assert_backends_agree(of, x, w, rtol=1e-10, rtol32=5e-3)
+        assert_backends_agree(of, x, w, rtol=1e-10, rtol32=5e-3, kinds=FUNCTAX_KINDS)
         assert_traces(of, x[None], w[None], rtol=1e-9)
         assert_refuses_dataarrays(of, x, w)
 
@@ -253,6 +258,15 @@ class TestEofs:
                 eofs(x, n_modes=1, weights=np.ones(shape))
         with pytest.raises(ValidationError, match="a time axis and a grid"):
             eofs(x[:, 0, 0], n_modes=1)
+        # functax's basis refuses a negative weight
+        with pytest.raises(ValidationError, match="non-negative"):
+            eofs(x, n_modes=1, weights=-np.ones((3, 4)))
+
+    def test_other_arrays_are_refused(self) -> None:
+        # functax reads any array but NumPy and JAX as NumPy, so they are refused
+        strict = pytest.importorskip("array_api_strict")
+        with pytest.raises(BackendError, match="NumPy and JAX arrays only"):
+            eofs(strict.asarray(noise(17, 5, 3, 4)), n_modes=1)
 
 
 class TestProjectAndReconstruct:
