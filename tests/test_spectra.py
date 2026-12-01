@@ -27,7 +27,7 @@ from pipekit_array.testing import (
 )
 from scipy import signal
 
-from diagnostix import ValidationError
+from diagnostix import BackendError, ValidationError
 from diagnostix.spectra import (
     Spectrum,
     Spectrum2D,
@@ -1207,6 +1207,15 @@ class TestWaveletTransform:
             wavelet_transform(x, 1.0, [2.0], axis=1)
         with pytest.raises(ValidationError, match="at least 2 samples"):
             wavelet_transform(x[:1], 1.0, [2.0])
+
+    def test_other_arrays_are_refused(self) -> None:
+        # functax reads any array but NumPy and JAX as NumPy, so they are refused
+        strict = pytest.importorskip("array_api_strict")
+        x = strict.asarray(noise(95, 2, 16))
+        with pytest.raises(BackendError, match="NumPy and JAX arrays only"):
+            wavelet_transform(x, 1.0, [2.0])
+        with pytest.raises(BackendError, match="NumPy and JAX arrays only"):
+            wavelet_power_2d(x, 1.0, [2.0])
 
 
 class TestInverse:
