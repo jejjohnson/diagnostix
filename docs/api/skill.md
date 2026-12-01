@@ -185,6 +185,35 @@ p_value = 2 * scipy.stats.t.sf(abs(out.statistic), out.degrees_of_freedom)
 
 The statistic is positive where the first method is worse. SciPy is not a dependency, so the p-value is the caller's line.
 
+The sign test and the half-width test ask the same question without a distribution of the errors (`sign_test`, DelSole and Tippett 2016) or with the correlation of the two methods' losses counted (`halfwidth_test`, Jolliffe 2007). Both count up where the first method is worse, as `diebold_mariano` does, and take the normal quantile `z` of the level (1.96 by default), so no SciPy is needed.
+
+```python
+from diagnostix.skill import halfwidth_test, sign_test
+
+out = sign_test(errors[0], errors[1])  # along time
+first_differs = abs(out.walk) > out.critical  # at each time
+out = halfwidth_test(errors[0], errors[1])  # mean absolute errors
+differs = abs(out.difference) > out.halfwidth
+```
+
+## Significance
+
+A correlation of two autocorrelated series has fewer independent samples than time steps. `effective_sample_size` is n (1 − ρ)/(1 + ρ) from the lag-one autocorrelation (Bretherton et al. 1999), with ρ the product of the two series' for a correlation, and `correlation_test` gives Pearson's or Spearman's r with its t statistic and degrees of freedom, from n or from the effective n.
+
+```python
+import scipy.stats
+from diagnostix.skill import adjust_pvalues, correlation_test
+
+# a, b: (T, Ny, Nx); one test per cell
+out = correlation_test(a, b, axis=0, effective=True)
+p = 2 * scipy.stats.t.sf(abs(out.statistic), out.degrees_of_freedom)
+# a map of tests is a family: control the false discovery rate over it
+p_map = adjust_pvalues(p, method="fdr_bh")
+significant = p_map <= 0.05
+```
+
+Every statistic returns its value and its degrees of freedom, and the p-value is the caller's `scipy.stats` line (jejjohnson/geostack#355). `adjust_pvalues` takes p-values in, with Bonferroni's, Holm's or Benjamini and Hochberg's adjustment over a family (the whole array, or one axis), as statsmodels' `multipletests` computes them. Unlike xskillscore, `effective_sample_size` is not rounded down or clipped.
+
 ## Three measurements, no truth
 
 Triple collocation estimates the error variance of each of three collocated measurements of one quantity (a satellite product, a reanalysis and in-situ stations, say) without knowing the truth. Each is a line of the signal plus an error, and the errors are uncorrelated with the signal and with each other.

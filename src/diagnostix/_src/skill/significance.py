@@ -6,8 +6,9 @@ import dataclasses
 from types import ModuleType
 from typing import Any, Literal
 
+import numpy as np
 from jaxtyping import Float
-from pipekit_array.arrays import floating_inputs, register_record
+from pipekit_array.arrays import constants_like, floating_inputs, register_record
 
 from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.moments import root
@@ -219,7 +220,7 @@ def adjust_pvalues(
     else:
         order = xp.argsort(moved, axis=-1)
         ordered = xp.take_along_axis(moved, order, axis=-1)
-        position = xp.astype(xp.arange(1, m + 1), moved.dtype)
+        position = constants_like(np.arange(1.0, m + 1.0), moved, xp)
         if method == "holm":
             # maxⱼ≤ᵢ (m − j + 1) p₍ⱼ₎
             scaled = _running(xp, (float(m) + 1.0 - position) * ordered, xp.maximum)
