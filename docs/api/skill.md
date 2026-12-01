@@ -87,6 +87,21 @@ by_band = band_rmse(maps, truth, 10e3, bands)
 
 The resolved wavelength is interpolated in log k, and is `NaN` where the score never falls to the level. The squares of `band_rmse` over bands that cover every wavenumber add up to the mean square error; it filters a periodic box and tapers nothing.
 
+## Structure
+
+A field that is right but a little displaced, an eddy 20 km off, scores badly point by point. `gradient_difference` compares the gradients of two fields instead, so a constant offset cancels, and `phase_shift_error` finds the whole-cell shift that best aligns them.
+
+```python
+from diagnostix.skill import gradient_difference, phase_shift_error
+
+# prediction, reference: (T, Ny, Nx); positions along y, a step of 0.25° along x
+score = gradient_difference(prediction, reference, axes=(-2, -1), spacing=(lat, 0.25))
+out = phase_shift_error(prediction, reference, axes=(-2, -1), periodic=True)
+dy, dx = out.shift[..., 0], out.shift[..., 1]  # cells, one per time
+```
+
+Both are xrops' functions of the same names on arrays: the derivative is NumPy's `gradient` (centred, one-sided at the ends), on the given positions, and the shift maximises the circular cross-correlation by FFT. Where `periodic` is false the search still wraps, and the shift is reported in (−N/2, N/2]. A NaN gives NaN, where xrops skips it.
+
 ## Physical consistency
 
 A low RMSE can hide a state that no ocean could be in.
