@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.0.11](https://github.com/jejjohnson/diagnostix/compare/v0.0.10...v0.0.11) (2026-12-01)
+
+
+### Features
+
+* **skill:** gradient_difference and phase_shift_error, from xrops ([#92](https://github.com/jejjohnson/diagnostix/issues/92)) ([e01ea77](https://github.com/jejjohnson/diagnostix/commit/e01ea77b184a7c7292343f623487332489bf6ab4)), closes [#88](https://github.com/jejjohnson/diagnostix/issues/88)
+* **skill:** ranks of simulation-based calibration and their KS statistic ([#90](https://github.com/jejjohnson/diagnostix/issues/90)) ([f8b0ef7](https://github.com/jejjohnson/diagnostix/commit/f8b0ef76231af30d155e16194fff73112cb8686c)), closes [#74](https://github.com/jejjohnson/diagnostix/issues/74)
+* **skill:** triple collocation error variances ([#89](https://github.com/jejjohnson/diagnostix/issues/89)) ([d57fdc3](https://github.com/jejjohnson/diagnostix/commit/d57fdc38defd1cd02f9f02c08075f696fdf59c42)), closes [#86](https://github.com/jejjohnson/diagnostix/issues/86)
+* **spectra:** the Welch spectra over gap-free windows, from xrops ([#91](https://github.com/jejjohnson/diagnostix/issues/91)) ([55506a5](https://github.com/jejjohnson/diagnostix/commit/55506a5ed12f0cedac2d619744866f6506d781a3)), closes [#87](https://github.com/jejjohnson/diagnostix/issues/87)
+
+
+### Bug Fixes
+
+* **deps:** pipekit at pipekit-evaluate-v0.4.1, geophysix v0.0.11 and gridax v0.4.0 ([#94](https://github.com/jejjohnson/diagnostix/issues/94)) ([204c20e](https://github.com/jejjohnson/diagnostix/commit/204c20eb91374edc94630c5346b0c76bc903d45f))
+
 ## [0.0.10](https://github.com/jejjohnson/diagnostix/compare/v0.0.9...v0.0.10) (2026-12-01)
 
 
