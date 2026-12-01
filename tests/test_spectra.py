@@ -17,6 +17,7 @@ from _oracles import sinusoid, xrft_power_spectrum, xrops_values
 from hypothesis import given, settings, strategies as st
 from pipekit_array.arrays import namespace_of
 from pipekit_array.testing import (
+    array_kinds,
     assert_finite_gradient,
     assert_grad_matches_fd,
     assert_matches_oracle,
@@ -39,6 +40,10 @@ from diagnostix.spectra import (
     power_spectrum,
     power_spectrum_2d,
     rotary_spectrum,
+    segment_signal,
+    segmented_coherence,
+    segmented_csd,
+    segmented_psd,
     spectral_slope,
     wavelet_power_2d,
     wavelet_significance,
@@ -1395,3 +1400,202 @@ class TestWaveletPower2D:
             wavelet_power_2d(x, 1.0, [-2.0])
         with pytest.raises(ValidationError, match="at least 2 samples"):
             wavelet_power_2d(x[0], 1.0, [2.0])
+
+
+def gappy_pair() -> tuple[np.ndarray, np.ndarray]:
+    """Two series of 40 samples, x with a NaN at 13 and y one at 30."""
+    n = np.arange(40.0)
+    x = np.sin(0.7 * n) + 0.3 * np.cos(2.3 * n) + 0.05 * n
+    y = 0.5 * x + np.cos(1.1 * n)
+    x[13] = np.nan
+    y[30] = np.nan
+    return x, y
+
+
+#: The windows of `gappy_pair` and the keywords of the xrops kernels.
+GAPPY = {"fs": 2.0, "npt": 8, "overlap": 0.5, "gap_indices": [25]}
+
+
+class TestSegmented:
+    def test_matches_xrops(self) -> None:
+        # the xrops kernels (_segmented_psd_kernels.py, geotoolz 5e40795b) on
+        # gappy_pair with GAPPY; their csd is SciPy's, the conjugate of ours
+        x, y = gappy_pair()
+        psd = [
+            0.3422784824933419,
+            1.118103302693339,
+            0.2936675946834533,
+            0.11726039806256824,
+            0.03680652025910317,
+        ]
+        spectrum = [
+            0.1283544309350032,
+            0.41928873851000203,
+            0.11012534800629496,
+            0.043972649273463095,
+            0.013802445097163687,
+        ]
+        csd = [
+            -0.01560011495315817 + 0.0j,
+            -0.2543056283530248 - 0.48433392825477406j,
+            -0.20150575269948479 - 0.0665619249794687j,
+            0.05532277839232811 + 0.03417164433252634j,
+            0.015095099686022104 + 0.0j,
+        ]
+        coherence = [
+            0.004638300624570572,
+            0.31743806597026925,
+            0.36396490003399207,
+            0.7786469628818604,
+            0.934784154025691,
+        ]
+        out = segmented_psd(x, **GAPPY)
+        assert_matches_oracle(out.wavenumber, [0.0, 0.25, 0.5, 0.75, 1.0], rtol=0.0)
+        assert_matches_oracle(out.power, psd, rtol=1e-12)
+        power = segmented_psd(x, scaling="spectrum", **GAPPY).power
+        assert_matches_oracle(power, spectrum, rtol=1e-12)
+        cross = segmented_csd(x, y, **GAPPY).cross
+        assert_matches_oracle(np.conj(cross), csd, rtol=1e-12)
+        share = segmented_coherence(x, y, **GAPPY).coherence
+        assert_matches_oracle(share, coherence, rtol=1e-12)
+
+    @pytest.mark.parametrize("npt", [16, 15])
+    @pytest.mark.parametrize("window", ["hann", "boxcar", ("tukey", 0.3)])
+    def test_matches_scipy_without_gaps(self, npt: int, window: Any) -> None:
+        x = noise(180, 300)
+        y = 0.6 * x + noise(181, 300)
+        taper = signal.get_window(window, npt)
+        # a hop of ⌊L/2⌋ samples is SciPy's noverlap = L − ⌊L/2⌋
+        options = {"fs": 3.0, "nperseg": npt, "noverlap": npt - npt // 2}
+        ours = {"fs": 3.0, "npt": npt, "window": taper}
+        # without a taper, bin 0 of a window without its mean holds rounding only
+        bins = slice(1, None) if window == "boxcar" else slice(None)
+        for scaling in ("density", "spectrum"):
+            f, p = signal.welch(x, window=taper, scaling=scaling, **options)
+            out = segmented_psd(x, scaling=scaling, **ours)
+            assert_matches_oracle(out.wavenumber, f, rtol=1e-15)
+            assert_matches_oracle(out.power[bins], p[bins], rtol=1e-12)
+        _, pxy = signal.csd(x, y, window=taper, **options)
+        cross = segmented_csd(x, y, **ours).cross
+        assert_matches_oracle(np.conj(cross)[bins], pxy[bins], rtol=1e-12)
+        _, c = signal.coherence(x, y, window=taper, **options)
+        share = segmented_coherence(x, y, **ours).coherence
+        assert_matches_oracle(share[bins], c[bins], rtol=1e-11)
+
+    def test_hann_is_scipys(self) -> None:
+        x = noise(182, 128)
+        named = segmented_psd(x, fs=1.0, npt=32)
+        given = segmented_psd(x, fs=1.0, npt=32, window=signal.get_window("hann", 32))
+        assert_matches_oracle(named.power, given.power, rtol=1e-14)
+
+    def test_a_gap_drops_the_windows_it_touches(self) -> None:
+        x = noise(183, 64)
+        x[20] = np.nan
+        out = segmented_psd(x, fs=1.0, npt=8)
+        # windows of 8 every 4 samples; 20 is in those that start at 16 and 20
+        starts = [s for s in range(0, 57, 4) if s not in (16, 20)]
+        _, p = signal.welch(
+            np.stack([x[s : s + 8] for s in starts]), nperseg=8, noverlap=0
+        )
+        assert_matches_oracle(out.power, p.mean(axis=0), rtol=1e-12)
+        windows = segment_signal(x, npt=8)
+        assert_matches_oracle(
+            windows, np.stack([x[s : s + 8] for s in starts]), rtol=0.0
+        )
+
+    def test_gap_indices_and_chunks(self) -> None:
+        x = np.arange(20.0)
+        out = segment_signal(x, npt=4, overlap=0.0, gap_indices=[5, 99, -1])
+        # chunks 0–5 and 6–19; the windows start at 0, then 6, 10 and 14
+        assert out[:, 0].tolist() == [0.0, 6.0, 10.0, 14.0]
+        long = segment_signal(
+            x, npt=4, overlap=0.0, gap_indices=[5], min_segment_length=7
+        )
+        assert long[:, 0].tolist() == [6.0, 10.0, 14.0]
+        assert segment_signal(x, npt=30).shape == (0, 30)
+
+    def test_no_window(self) -> None:
+        x, y = np.full(20, np.nan), noise(184, 20)
+        assert np.isnan(segmented_psd(x, fs=1.0, npt=8).power).all()
+        assert np.isnan(segmented_csd(x, y, fs=1.0, npt=8).cross).all()
+        assert np.isnan(segmented_coherence(x, y, fs=1.0, npt=8).coherence).all()
+        short = segmented_psd(noise(185, 5), fs=1.0, npt=8)
+        assert short.power.shape == (5,)
+        assert np.isnan(short.power).all()
+
+    def test_axis_and_batch(self) -> None:
+        x = noise(186, 3, 50)
+        x[1, 7] = np.nan
+        out = segmented_psd(x, fs=2.0, npt=10)
+        one = segmented_psd(x[1], fs=2.0, npt=10)
+        assert out.power.shape == (3, 6)
+        assert_matches_oracle(out.power[1], one.power, rtol=1e-12)
+        moved = segmented_psd(x.T, fs=2.0, npt=10, axis=0)
+        assert_matches_oracle(moved.power, out.power, rtol=1e-12)
+
+    def test_errors(self) -> None:
+        x = noise(187, 32)
+        with pytest.raises(ValidationError, match="npt"):
+            segment_signal(x, npt=0)
+        with pytest.raises(ValidationError, match="overlap"):
+            segmented_psd(x, fs=1.0, npt=8, overlap=1.0)
+        with pytest.raises(ValidationError, match="min_segment_length"):
+            segment_signal(x, npt=4, min_segment_length=0)
+        with pytest.raises(ValidationError, match="1-D"):
+            segment_signal(x.reshape(4, 8), npt=4)
+        with pytest.raises(ValidationError, match="spacing"):
+            segmented_psd(x, fs=0.0, npt=8)
+        with pytest.raises(ValidationError, match="2 samples"):
+            segmented_psd(x, fs=1.0, npt=1)
+        with pytest.raises(ValidationError, match="scaling"):
+            segmented_psd(x, fs=1.0, npt=8, scaling="power")  # type: ignore[arg-type]
+        with pytest.raises(ValidationError, match="window"):
+            segmented_psd(x, fs=1.0, npt=8, window="hamming")  # type: ignore[arg-type]
+
+    def test_segment_signal_on_every_kind(self) -> None:
+        # the number of windows depends on the values, so there is no jit here
+        x, _ = gappy_pair()
+        expected = segment_signal(x, npt=8)
+        for kind in array_kinds():
+            if kind.name == "xarray":
+                continue
+            for dtype in (np.float64, np.float32):
+                got = kind.read(segment_signal(kind.make(x.astype(dtype)), npt=8))
+                assert got.dtype == dtype, kind.name
+                assert_matches_oracle(got, expected.astype(dtype), rtol=0.0)
+
+    def test_backends_and_precision(self) -> None:
+        def of(x: Any, y: Any) -> Any:
+            options = {"fs": 2.0, "npt": 8, "gap_indices": [25]}
+            xp = namespace_of(x)
+            cross = segmented_csd(x, y, **options).cross
+            return (
+                segmented_psd(x, **options).power,
+                xp.real(cross),
+                xp.imag(cross),
+                segmented_coherence(x, y, **options).coherence,
+            )
+
+        x, y = gappy_pair()
+        batch = np.stack([x, noise(188, 40)])
+        other = np.stack([y, noise(189, 40)])
+        assert_backends_agree(of, batch, other, rtol32=1e-4)
+        assert_traces(of, batch, other)
+        assert_refuses_dataarrays(of, batch, other)
+        assert segmented_csd(x.astype(np.float32), y, fs=2.0, npt=8).cross.dtype == (
+            np.complex128
+        )
+        cross = segmented_csd(x.astype(np.float32), y.astype(np.float32), fs=2.0, npt=8)
+        assert cross.cross.dtype == np.complex64
+
+    @needs_jax
+    def test_gradients(self) -> None:
+        x = noise(190, 40)
+        assert_grad_matches_fd(lambda x: segmented_psd(x, fs=2.0, npt=8).power, x)
+        gap = x.copy()
+        gap[13] = np.nan
+        clean = np.ones(40, dtype=bool)
+        clean[8:20] = False
+        assert_finite_gradient(
+            lambda x: segmented_psd(x, fs=2.0, npt=8).power, gap, where=clean
+        )

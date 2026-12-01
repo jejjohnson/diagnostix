@@ -48,6 +48,21 @@ r = rotary_spectrum(u, v, 3600.0)
 
 `rotary_spectrum` splits the variance of u + iv by the way it turns. The mean is half in each part, and the one Nyquist bin of an even series is clockwise, so both parts sum to the variance of u plus that of v.
 
+## Series with gaps
+
+An along-track series has gaps, and filling them changes the spectrum. `segmented_psd`, `segmented_csd` and `segmented_coherence` average Welch spectra over the windows of `npt` samples that hold no gap: the series is split after each index of `gap_indices`, and a window that holds a NaN is dropped. `segment_signal` returns those windows themselves.
+
+```python
+from diagnostix.spectra import segment_signal, segmented_coherence, segmented_psd
+
+# ssh: (…, T) along a track, one sample per 6 km, NaN where the altimeter saw land
+out = segmented_psd(ssh, fs=1 / 6e3, npt=128, gap_indices=jumps)
+c = segmented_coherence(ssh, model, fs=1 / 6e3, npt=128, gap_indices=jumps)
+windows = segment_signal(ssh[0], npt=128, gap_indices=jumps)  # (n, 128)
+```
+
+Each window loses its mean and is tapered (a periodic Hann by default, or a host array from `scipy.signal.get_window`), and the result is SciPy's `welch` of each window, averaged, as xrops computes it. The dropped windows get a weight of 0 rather than being removed, so the spectra trace under `jit`; `segment_signal`, whose number of windows depends on the values, does not. The phase of `segmented_csd` is positive where x leads y, as in `cross_spectrum`: SciPy's `csd` is its conjugate.
+
 ## Fluxes, slopes and scales
 
 `kinetic_energy_flux` and `enstrophy_flux` say how much advection gives to each ring of wavenumbers (`transfer`), and how much it carries through the lower edge of the ring (`flux`), positive towards small scales.
