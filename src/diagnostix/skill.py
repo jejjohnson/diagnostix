@@ -81,9 +81,15 @@ from diagnostix._src.skill.significance import (
 )
 from diagnostix._src.skill.spectral import (
     PSDScore,
+    PSDScore2D,
+    WaveletPSDScore,
     band_rmse,
     psd_score,
+    psd_score_2d,
     resolved_scale,
+    segmented_psd_score,
+    wavelet_psd_score,
+    wavelet_resolved_scale,
 )
 from diagnostix._src.skill.structural import (
     PhaseShift,
@@ -99,6 +105,7 @@ __all__ = [
     "Discrimination",
     "HalfwidthTest",
     "PSDScore",
+    "PSDScore2D",
     "PhaseShift",
     "ROC",
     "RankUniformity",
@@ -106,6 +113,7 @@ __all__ = [
     "SignTest",
     "SpreadSkill",
     "TripleCollocation",
+    "WaveletPSDScore",
     "accuracy",
     "adjust_pvalues",
     "band_rmse",
@@ -145,6 +153,7 @@ __all__ = [
     "probability_of_detection",
     "probability_of_false_detection",
     "psd_score",
+    "psd_score_2d",
     "qg_balance_residual",
     "r2_score",
     "rank_histogram",
@@ -156,6 +165,7 @@ __all__ = [
     "rms_divergence",
     "rmse",
     "roc",
+    "segmented_psd_score",
     "sign_test",
     "smape",
     "spread_skill",
@@ -163,4 +173,6 @@ __all__ = [
     "threshold_brier_score",
     "threshold_weighted_crps",
     "triple_collocation",
+    "wavelet_psd_score",
+    "wavelet_resolved_scale",
 ]

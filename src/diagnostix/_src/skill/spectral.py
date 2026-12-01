@@ -1,4 +1,4 @@
-"""Scores by scale: the PSD score, the wavelength it resolves, errors in bands."""
+"""Scores by scale: PSD scores of Fourier, wavelet and Welch spectra, and scales."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 from jaxtyping import Float
 from pipekit_array.arrays import (
+    boolean_like,
     divide_or_nan,
     floating_inputs,
     register_record,
@@ -18,18 +19,35 @@ from pipekit_array.arrays import (
 from diagnostix._src.columns.crossing import first_crossing
 from diagnostix._src.skill.members import axes_of
 from diagnostix._src.skill.moments import Cells, root
-from diagnostix._src.spectra.power import isotropic_spectrum, power_spectrum
+from diagnostix._src.spectra.power import (
+    isotropic_spectrum,
+    power_spectrum,
+    power_spectrum_2d,
+)
+from diagnostix._src.spectra.segmented import Scaling, segmented_psd
 from diagnostix._src.spectra.taper import (
     Detrend,
     Window,
     checked_spacing,
     require_samples,
 )
+from diagnostix._src.spectra.wavelet_2d import wavelet_power_2d
 from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
 
 
-__all__ = ["PSDScore", "band_rmse", "psd_score", "resolved_scale"]
+__all__ = [
+    "PSDScore",
+    "PSDScore2D",
+    "WaveletPSDScore",
+    "band_rmse",
+    "psd_score",
+    "psd_score_2d",
+    "resolved_scale",
+    "segmented_psd_score",
+    "wavelet_psd_score",
+    "wavelet_resolved_scale",
+]
 
 
 @register_record
@@ -46,6 +64,38 @@ class PSDScore:
 
     wavenumber: Float[Any, " k"]
     score: Float[Any, "*batch k"]
+
+
+@register_record
+@dataclasses.dataclass(frozen=True, eq=False)
+class PSDScore2D:
+    """The PSD score over a plane of wavenumbers, or of wavenumber and frequency.
+
+    Attributes:
+        wavenumber_y: k_y, ascending, two-sided (cycles per unit length or time).
+        wavenumber_x: k_x, ascending, two-sided.
+        score: S(k_y, k_x), as in `PSDScore`, with k_y and k_x on the last two
+            axes.
+    """
+
+    wavenumber_y: Float[Any, " ky"]
+    wavenumber_x: Float[Any, " kx"]
+    score: Float[Any, "*batch ky kx"]
+
+
+@register_record
+@dataclasses.dataclass(frozen=True, eq=False)
+class WaveletPSDScore:
+    """The PSD score about each point, from local wavelet spectra.
+
+    Attributes:
+        wavenumber: k = 1/s of each scale, descending (cycles per unit length).
+        score: S(k, y, x), as in `PSDScore`, with the scales, y and x on the last
+            three axes; NaN where a point is not trusted at a scale.
+    """
+
+    wavenumber: Float[Any, " scale"]
+    score: Float[Any, "*batch scale y x"]
 
 
 def psd_score(
@@ -100,10 +150,7 @@ def psd_score(
     p, r = xp.broadcast_arrays(p, r)
     n_axes = 2 if isotropic else 1
     require_samples(r, n_axes)
-    axes = axes_of(r, average)
-    if any(axis >= r.ndim - n_axes for axis in axes):
-        msg = f"'average' must not name an axis that is transformed, got {average}"
-        raise ValidationError(msg)
+    axes = _averaged(r, average, n_axes)
     if isotropic:
         error = isotropic_spectrum(p - r, spacing, window=window, detrend=detrend)
         truth = isotropic_spectrum(r, spacing, window=window, detrend=detrend)
@@ -239,3 +286,267 @@ def _band_modes(
             msg = f"no wavenumber of this grid is in the band {tuple(band.tolist())}"
             raise ValidationError(msg)
     return modes
+
+
+def psd_score_2d(
+    prediction: ArrayLike,
+    reference: ArrayLike,
+    spacing: float | Sequence[float],
+    *,
+    average: int | tuple[int, ...] | None = None,
+    window: Window = "hann",
+    detrend: Detrend = "linear",
+) -> PSDScore2D:
+    """The PSD score over the plane of the last two axes, such as space and time.
+
+    S(k_y, k_x) = 1 − ⟨P₂(ŷ − y)⟩ / ⟨P₂(y)⟩, with P₂ the two-sided
+    `power_spectrum_2d` of the last two axes and ⟨·⟩ the mean over ``average``,
+    taken before the ratio. Over (time, x) it is the wavenumber–frequency score
+    of the ocean data challenges; their summary keeps the quadrant where both
+    are positive, and the 2-D contour where it crosses a level stays with the
+    caller.
+
+    Args:
+        prediction: ŷ, a real field that ends in two evenly spaced axes.
+        reference: y, broadcast against ``prediction``.
+        spacing: The steps of the last two axes, or one number for both.
+        average: The axis or axes to average over, none of those.
+        window: As in `power_spectrum_2d`.
+        detrend: As in `power_spectrum_2d`.
+
+    Returns:
+        The score, without the averaged axes. NaN where the reference has no
+        power.
+
+    Raises:
+        BackendError: If a field is a DataArray or of another library.
+        ValidationError: As `power_spectrum_2d`, or if ``average`` names an axis
+            that is transformed, or does not exist.
+
+    Examples:
+        >>> import numpy as np
+        >>> t, x = np.mgrid[:16, :16]
+        >>> slow = np.cos(2.0 * np.pi * (x + t) / 16)
+        >>> fast = np.cos(2.0 * np.pi * 4 * x / 16)
+        >>> out = psd_score_2d(slow, slow + fast, 1.0, window=None, detrend=None)
+        >>> float(out.score[9, 9]), float(out.score[8, 12])  # (1, 1) and (0, 4)
+        (1.0, 0.0)
+    """
+    xp, (p, r) = floating_inputs(prediction, reference)
+    p, r = xp.broadcast_arrays(p, r)
+    require_samples(r, 2)
+    axes = _averaged(r, average, 2)
+    error = power_spectrum_2d(p - r, spacing, window=window, detrend=detrend)
+    truth = power_spectrum_2d(r, spacing, window=window, detrend=detrend)
+    of_error, of_truth = (
+        xp.mean(spectrum.power, axis=axes) if axes else spectrum.power
+        for spectrum in (error, truth)
+    )
+    # S = 1 − ⟨P₂(ŷ − y)⟩ / ⟨P₂(y)⟩
+    return PSDScore2D(
+        wavenumber_y=truth.wavenumber_y,
+        wavenumber_x=truth.wavenumber_x,
+        score=1.0 - divide_or_nan(of_error, of_truth, xp),
+    )
+
+
+def wavelet_psd_score(
+    prediction: ArrayLike,
+    reference: ArrayLike,
+    spacing: float | Sequence[float],
+    scales: ArrayLike,
+    *,
+    n_angles: int = 24,
+    detrend: Detrend = "constant",
+    periodic: bool = False,
+    trusted: ArrayLike | None = None,
+) -> WaveletPSDScore:
+    """The PSD score about each point, from the local wavelet spectra.
+
+    S(k, r) = 1 − P(ŷ − y)(k, r) / P(y)(k, r), with P the `wavelet_power_2d` of
+    each field: where in a map, and at which scale, the prediction has the
+    reference's variance.
+
+    Args:
+        prediction: ŷ, a real field that ends in (y, x), evenly spaced.
+        reference: y, broadcast against ``prediction``.
+        spacing: (Δy, Δx), or one number for both.
+        scales: s, the wavelengths, as in `wavelet_power_2d`.
+        n_angles: As in `wavelet_power_2d`.
+        detrend: As in `wavelet_power_2d`.
+        periodic: As in `wavelet_power_2d`.
+        trusted: Which (scale, y, x) to keep, boolean; the spectrum's
+            ``inside_cone`` if not given, all of them for a periodic field.
+
+    Returns:
+        The wavenumbers and the score, NaN where a point is not trusted or the
+        reference has no power.
+
+    Raises:
+        BackendError: If a field is a DataArray or of another library.
+        ValidationError: As `wavelet_power_2d`.
+        ValueError: If ``trusted`` is not boolean.
+
+    Examples:
+        >>> import numpy as np
+        >>> y, x = np.mgrid[:64, :64]
+        >>> wave = np.cos(2.0 * np.pi * 8.0 * x / 64.0)
+        >>> scales = 2.0 ** np.arange(2.0, 4.01, 0.5)
+        >>> out = wavelet_psd_score(wave, wave, 1.0, scales, periodic=True)
+        >>> float(np.nanmin(out.score)), float(np.nanmax(out.score))
+        (1.0, 1.0)
+    """
+    xp, (p, r) = floating_inputs(prediction, reference)
+    p, r = xp.broadcast_arrays(p, r)
+    options = {"n_angles": n_angles, "detrend": detrend, "periodic": periodic}
+    error = wavelet_power_2d(p - r, spacing, scales, **options)
+    truth = wavelet_power_2d(r, spacing, scales, **options)
+    if trusted is None:
+        keep = table_like(truth.inside_cone, r, xp)
+    else:
+        keep = boolean_like(trusted, r, xp, name="trusted")
+    # S = 1 − P(ŷ − y) / P(y)
+    score = 1.0 - divide_or_nan(error.power, truth.power, xp)
+    return WaveletPSDScore(
+        wavenumber=truth.wavenumber,
+        score=xp.where(keep, score, xp.full_like(score, xp.nan)),
+    )
+
+
+def wavelet_resolved_scale(score: WaveletPSDScore, *, level: float = 0.5) -> Any:
+    """The map of the wavelength down to which a prediction has the variance.
+
+    At each point, `resolved_scale` of the score over the trusted scales, from
+    the largest: 1/k where it first falls to ``level``, interpolated in log k.
+    A point that is trusted at fewer than 2 scales, or whose score is already
+    below the level at its largest trusted scale, has none.
+
+    Args:
+        score: S(k, y, x), from `wavelet_psd_score`.
+        level: The score that counts as resolved.
+
+    Returns:
+        The wavelength, in the unit of 1/k, of shape (*batch, y, x). NaN where
+        there is none, or the score never falls to the level.
+
+    Raises:
+        BackendError: If the score is of DataArrays or of another library.
+
+    Examples:
+        >>> import numpy as np
+        >>> k = np.asarray([0.04, 0.02, 0.01])  # wavelengths 25, 50 and 100
+        >>> s = np.asarray([0.2, 0.8, 1.0])[:, None, None]
+        >>> out = wavelet_resolved_scale(WaveletPSDScore(k, s))
+        >>> round(float(out[0, 0]), 2)  # halfway in log k: (50 × 25)^½
+        35.36
+    """
+    xp, (k, s) = floating_inputs(score.wavenumber, score.score)
+    # from the largest scale to the smallest: k ascending, on the last axis
+    k = xp.flip(k, axis=0)
+    s = xp.flip(xp.moveaxis(s, -3, -1), axis=-1)
+    kept = ~xp.isnan(s)
+    first = xp.concat([kept[..., :1], kept[..., 1:] & ~kept[..., :-1]], axis=-1)
+    largest = xp.sum(xp.where(first, s, xp.zeros_like(s)), axis=-1)
+    counted = xp.sum(xp.astype(kept, s.dtype), axis=-1)
+    # an untrusted scale reads as resolved, so it is never the crossing
+    s = xp.where(kept, s, xp.full_like(s, xp.inf))
+    # the first bin of resolved_scale is k = 0, which it leaves out
+    padded = xp.concat([s[..., :1], s], axis=-1)
+    zero = xp.zeros_like(k[:1])
+    wavelength = resolved_scale(
+        PSDScore(wavenumber=xp.concat([zero, k]), score=padded), level=level
+    )
+    some = (counted >= 2.0) & (largest >= level)
+    return xp.where(some, wavelength, xp.full_like(wavelength, xp.nan))
+
+
+def segmented_psd_score(
+    prediction: ArrayLike,
+    reference: ArrayLike,
+    *,
+    fs: float,
+    npt: int,
+    overlap: float = 0.5,
+    gap_indices: ArrayLike | None = None,
+    window: Window = "hann",
+    scaling: Scaling = "density",
+    axis: int = -1,
+) -> PSDScore:
+    """The PSD score of Welch spectra, over the windows of a series with gaps.
+
+    S(f) = 1 − P(ŷ − y)(f) / P(y)(f), with P the `segmented_psd` of each, averaged
+    over the windows that hold no gap and no NaN in either series: the
+    along-track score of altimetry. `resolved_scale` gives its wavelength.
+
+    For the score of each window on its own, as xrops keeps them to average by
+    region, cut the windows first (`segment_signal`) and give them as rows with
+    ``npt`` their length.
+
+    Args:
+        prediction: ŷ, N samples of a real series, evenly spaced along ``axis``.
+        reference: y, broadcast against ``prediction``.
+        fs: As in `segmented_psd`.
+        npt: As in `segmented_psd`.
+        overlap: As in `segmented_psd`.
+        gap_indices: As in `segmented_psd`.
+        window: As in `segmented_psd`.
+        scaling: As in `segmented_psd`.
+        axis: The axis of the samples.
+
+    Returns:
+        The frequencies and the score, without ``axis``. NaN where the reference
+        has no power, or no window is whole.
+
+    Raises:
+        BackendError: If a series is a DataArray or of another library.
+        ValidationError: As `segmented_psd`.
+
+    Examples:
+        >>> import numpy as np
+        >>> t = np.arange(64)
+        >>> slow = np.cos(2.0 * np.pi * 4 * t / 16)
+        >>> fast = np.cos(2.0 * np.pi * 6 * t / 16)
+        >>> out = segmented_psd_score(
+        ...     slow, slow + fast, fs=1.0, npt=16, window=None
+        ... )
+        >>> round(float(out.score[4]), 12), round(float(out.score[6]), 12) + 0.0
+        (1.0, 0.0)
+    """
+    xp, (p, r) = floating_inputs(prediction, reference)
+    p, r = xp.broadcast_arrays(p, r)
+    # a window with a gap in either series is left out of both spectra
+    missing = xp.isnan(p) | xp.isnan(r)
+    p = xp.where(missing, xp.full_like(p, xp.nan), p)
+    r = xp.where(missing, xp.full_like(r, xp.nan), r)
+    options = {
+        "fs": fs,
+        "npt": npt,
+        "overlap": overlap,
+        "gap_indices": gap_indices,
+        "window": window,
+        "scaling": scaling,
+        "axis": axis,
+    }
+    error = segmented_psd(p - r, **options)
+    truth = segmented_psd(r, **options)
+    # S = 1 − P(ŷ − y) / P(y), NaN where P(y) is not positive
+    positive = truth.power > 0.0
+    safe = xp.where(positive, truth.power, xp.ones_like(truth.power))
+    score = 1.0 - error.power / safe
+    return PSDScore(
+        wavenumber=truth.wavenumber,
+        score=xp.where(positive, score, xp.full_like(score, xp.nan)),
+    )
+
+
+def _averaged(r: Any, average: int | tuple[int, ...] | None, n_axes: int) -> Any:
+    """The axes to average over, none of the ``n_axes`` last ones.
+
+    Raises:
+        ValidationError: If one does not exist, or is transformed.
+    """
+    axes = axes_of(r, average)
+    if any(axis >= r.ndim - n_axes for axis in axes):
+        msg = f"'average' must not name an axis that is transformed, got {average}"
+        raise ValidationError(msg)
+    return axes
