@@ -1,4 +1,4 @@
-"""Scores of an ensemble: CRPS, energy score, spread and skill."""
+"""Scores of an ensemble: CRPS, twCRPS, energy score, spread and skill."""
 
 from __future__ import annotations
 
@@ -8,14 +8,26 @@ from typing import Any
 
 import numpy as np
 from jaxtyping import Float
-from pipekit_array.arrays import constants_like, divide_or_nan, register_record
+from pipekit_array.arrays import (
+    constants_like,
+    divide_or_nan,
+    floating_inputs,
+    register_record,
+)
 
+from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.members import axes_of, ensemble_inputs, require_members
 from diagnostix._src.skill.moments import Axis, root
 from diagnostix._typing import ArrayLike
 
 
-__all__ = ["SpreadSkill", "crps", "energy_score", "spread_skill"]
+__all__ = [
+    "SpreadSkill",
+    "crps",
+    "energy_score",
+    "spread_skill",
+    "threshold_weighted_crps",
+]
 
 
 @register_record
@@ -85,6 +97,61 @@ def crps(
     factor = constants_like(2.0 * np.arange(1, n + 1) - n - 1.0, x, xp)
     half_pairs = xp.sum(factor * xp.sort(d, axis=-1), axis=-1)
     return xp.mean(xp.abs(d), axis=-1) - half_pairs / _pairs(n, fair)
+
+
+def threshold_weighted_crps(
+    ensemble: ArrayLike,
+    reference: ArrayLike,
+    threshold: ArrayLike,
+    *,
+    member_axis: int = 0,
+    fair: bool = True,
+) -> Any:
+    """The CRPS of each case on the values above a threshold only.
+
+    ∫ (F(z) − 1[y ≤ z])² w(z) dz with the weight w(z) = 1[z ≥ t], for F the
+    forecast distribution, y the reference and t the threshold. With the chaining
+    function v(z) = max(z, t), whose derivative is w, it is the CRPS of the members
+    and the reference after v: twCRPS(x, y) = CRPS(v(x), v(y)) (Gneiting and Ranjan
+    2011, doi:10.1198/jbes.2010.08110; Allen, Ginsbourger and Ziegel 2023,
+    doi:10.1137/22M1532184). An ensemble that is right in the bulk and wrong in the
+    tail scores badly, which the mean CRPS hides.
+
+    Args:
+        ensemble: x, the members along ``member_axis``.
+        reference: y, broadcast against the ensemble without that axis.
+        threshold: t, broadcast against the ensemble without that axis.
+        member_axis: The axis of the members.
+        fair: Whether to divide the sum over pairs by E (E − 1), or by E², as in
+            `crps`.
+
+    Returns:
+        The score of each case, in the unit of the fields, 0 where every member and
+        the reference are at or below the threshold. NaN where a member, the
+        reference or the threshold is.
+
+    Raises:
+        BackendError: If an argument is a DataArray or of another library.
+        ValidationError: If there is no such axis, or ``fair`` and one member.
+
+    Examples:
+        >>> import numpy as np
+        >>> x = np.asarray([[1.0, 2.0], [3.0, 2.0]])
+        >>> threshold_weighted_crps(x, [2.0, 5.0], 2.5)
+        array([0. , 2.5])
+        >>> threshold_weighted_crps(x, [2.0, 5.0], -10.0)  # below all: the CRPS
+        array([0., 3.])
+    """
+    xp, (x, y, t) = floating_inputs(ensemble, reference, threshold)
+    require_axis(x, member_axis)
+    x = xp.moveaxis(x, member_axis, -1)
+    # v(z) = max(z, t); NaN stays NaN
+    return crps(
+        xp.maximum(x, t[..., None]),
+        xp.maximum(y, t),
+        member_axis=-1,
+        fair=fair,
+    )
 
 
 def energy_score(

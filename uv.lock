@@ -438,6 +438,7 @@ oracles = [
     { name = "functax", extra = ["jax"] },
     { name = "metpy" },
     { name = "scikit-learn" },
+    { name = "scoringrules" },
     { name = "xrft" },
     { name = "xskillscore" },
 ]
@@ -488,6 +489,7 @@ oracles = [
     { name = "functax", extras = ["jax"], git = "https://github.com/jejjohnson/functax?rev=v0.0.13" },
     { name = "metpy", specifier = ">=1.6" },
     { name = "scikit-learn", specifier = ">=1.5" },
+    { name = "scoringrules", specifier = ">=0.8" },
     { name = "xrft", specifier = ">=1.0" },
     { name = "xskillscore", specifier = ">=0.0.26" },
 ]
@@ -2232,6 +2234,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/bd/4e/3c45c33e00a77996c4b1cb707929f833ba7b1d522ee29f882512c330676d/scipy-1.18.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:e3b417bf8c2c7c16e8f58ad91db17783ec911ac16e7b50eb6eab6e809b4f5b07", size = 37457323, upload-time = "2026-08-21T23:25:12.483Z" },
     { url = "https://files.pythonhosted.org/packages/93/0e/e0348fbc0dbab65c114cf78957e7dfeb49f8e8b556b4d930cc12ff195e18/scipy-1.18.1-cp313-cp313-win_amd64.whl", hash = "sha256:559ed65f60c1af5a03f3912605a1b5114f522c7c32fb23c3376ae8f03219fe28", size = 36622841, upload-time = "2026-08-21T23:25:18.722Z" },
     { url = "https://files.pythonhosted.org/packages/50/a8/6a77f5f267c555108f0a864b6db714363dab567a8266422a79a385f9232b/scipy-1.18.1-cp313-cp313-win_arm64.whl", hash = "sha256:cd479fc04dd9401e3b4f49e76518768ef99c4f517a98c284eb091fd725719adf", size = 24399315, upload-time = "2026-08-21T23:25:23.458Z" },
+]
+
+[[package]]
+name = "scoringrules"
+version = "0.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "array-api-compat" },
+    { name = "numpy" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/06/55/856e2021374fa30c2a9cd3ae208c26c1a67bbd7a3da7f4dd71e8efc31b77/scoringrules-0.12.0.tar.gz", hash = "sha256:d18b7eae84030dc0932cb0c9b6eabcab12cc5fe1f2359bcdce3c983b1daf7639", size = 271794, upload-time = "2026-11-08T18:05:23.339Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2c/de/1f09d9f2de39a2c46a57b700bad49653c74263e1e07fdcee6da8bec18f7a/scoringrules-0.12.0-py3-none-any.whl", hash = "sha256:e5d149d01c2d7aaf9ae7ba4dae17695a59237069189e3541ac8088ddbf96c7cb", size = 116463, upload-time = "2026-11-08T18:05:21.748Z" },
 ]
 
 [[package]]

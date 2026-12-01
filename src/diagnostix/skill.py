@@ -8,6 +8,7 @@ from diagnostix._src.skill.ensemble import (
     crps,
     energy_score,
     spread_skill,
+    threshold_weighted_crps,
 )
 from diagnostix._src.skill.physical import (
     density_inversion_fraction,
@@ -62,4 +63,5 @@ __all__ = [
     "rms_divergence",
     "rmse",
     "spread_skill",
+    "threshold_weighted_crps",
 ]

@@ -16,7 +16,12 @@ from _backends import (
     assert_refuses_dataarrays,
     needs_jax,
 )
-from _oracles import reliable_ensemble, xrops_values, xskillscore_crps
+from _oracles import (
+    reliable_ensemble,
+    scoringrules_twcrps,
+    xrops_values,
+    xskillscore_crps,
+)
 from hypothesis import given, strategies as st
 from pipekit_array.testing import (
     assert_finite_gradient,
@@ -50,6 +55,7 @@ from diagnostix.skill import (
     rms_divergence,
     rmse,
     spread_skill,
+    threshold_weighted_crps,
 )
 from diagnostix.spectra import isotropic_spectrum, power_spectrum
 
@@ -355,6 +361,101 @@ class TestCrps:
             crps(np.ones((3, 4)), np.ones(4), member_axis=2)
         with pytest.raises(ValidationError, match="at least 1 member"):
             crps(np.ones((0, 4)), np.ones(4))
+
+
+class TestThresholdWeightedCrps:
+    @pytest.mark.parametrize("n_members", SIZES)
+    @pytest.mark.parametrize("fair", [True, False])
+    def test_the_crps_after_the_chaining_function(
+        self, n_members: int, fair: bool
+    ) -> None:
+        x, y, t = noise(40, n_members, 6, 4), noise(41, 6, 4), noise(42, 4)
+        expected = pairwise(np.maximum(x, t), np.maximum(y, t), fair)
+        out = threshold_weighted_crps(x, y, t, fair=fair)
+        assert_matches_oracle(out, expected, rtol=0.0, atol=1e-13)
+        moved = np.moveaxis(x, 0, 2)
+        out = threshold_weighted_crps(moved, y, t, member_axis=2, fair=fair)
+        assert_matches_oracle(out, expected, rtol=0.0, atol=1e-13)
+
+    @pytest.mark.oracle
+    @pytest.mark.parametrize("n_members", [1, 5])
+    @pytest.mark.parametrize("threshold", [-0.5, 0.0, 1.0])
+    def test_scoringrules(self, n_members: int, threshold: float) -> None:
+        ensemble, truth, _ = reliable_ensemble(n_members, 60)
+        out = threshold_weighted_crps(
+            ensemble, truth, threshold, member_axis=-1, fair=False
+        )
+        expected = scoringrules_twcrps(truth, ensemble, threshold)
+        assert_matches_oracle(out, expected, rtol=0.0, atol=1e-13)
+
+    @given(
+        n_members=st.integers(2, 6),
+        seed=st.integers(0, 2**16),
+        fair=st.booleans(),
+    )
+    def test_bounds(self, n_members: int, seed: int, fair: bool) -> None:
+        rng = np.random.default_rng(seed)
+        x, y, t = (
+            rng.standard_normal((n_members, 8)),
+            rng.standard_normal(8),
+            rng.standard_normal(8),
+        )
+        out = threshold_weighted_crps(x, y, t, fair=fair)
+        # w ≤ 1, so no case scores worse than its CRPS
+        assert np.all(out <= crps(x, y, fair=fair) + 1e-12)
+        # below every value it is the CRPS, above every value 0
+        low, high = min(x.min(), y.min()) - 1.0, max(x.max(), y.max()) + 1.0
+        assert_matches_oracle(
+            threshold_weighted_crps(x, y, low, fair=fair),
+            crps(x, y, fair=fair),
+            rtol=0.0,
+            atol=1e-13,
+        )
+        assert_matches_oracle(
+            threshold_weighted_crps(x, y, high, fair=fair),
+            np.zeros(8),
+            rtol=0.0,
+            atol=1e-15,
+        )
+
+    def test_a_nan_is_in_its_case_only(self) -> None:
+        x, y, t = noise(43, 5, 4), noise(44, 4), np.full(4, -0.2)
+        broken = x.copy()
+        broken[1, 2] = np.nan
+        assert_matches_oracle(
+            np.isnan(threshold_weighted_crps(broken, y, t)),
+            [False, False, True, False],
+            rtol=0.0,
+        )
+        t[0] = np.nan
+        assert_matches_oracle(
+            np.isnan(threshold_weighted_crps(x, y, t)),
+            [True, False, False, False],
+            rtol=0.0,
+        )
+
+    @pytest.mark.slow
+    def test_backends_and_precision(self) -> None:
+        def of(x: Any, y: Any) -> Any:
+            return 1.0 + threshold_weighted_crps(x, y, 0.1)
+
+        # every value away from the threshold, where v has no kink
+        x, y = noise(45, 4, 2, 3), noise(46, 2, 3)
+        x, y = (
+            np.where(abs(x - 0.1) < 0.05, 0.3, x),
+            np.where(abs(y - 0.1) < 0.05, 0.3, y),
+        )
+        assert_backends_agree(of, x, y)
+        assert_traces(of, x[None], y[None])
+        assert_refuses_dataarrays(of, x, y)
+        assert_grad_matches_fd(lambda x: of(x, y), x)
+        assert_grad_matches_fd(lambda y: of(x, y), y)
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValidationError, match="no axis 2"):
+            threshold_weighted_crps(np.ones((3, 4)), np.ones(4), 0.0, member_axis=2)
+        with pytest.raises(ValidationError, match="a fair score needs at least 2"):
+            threshold_weighted_crps(np.ones((1, 4)), np.ones(4), 0.0)
 
 
 class TestEnergyScore:
