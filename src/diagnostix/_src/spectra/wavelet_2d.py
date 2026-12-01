@@ -136,7 +136,7 @@ def wavelet_power_2d(
     total = None
     # one direction at a time, so that only one is held: θ = π j / n
     for theta in np.pi * np.arange(n_angles) / n_angles:
-        # W(s, θ, r) = 𝓕⁻¹[x̂(k) exp(−2π² |s k − e_θ|²)](r)
+        # W(s, θ, r), the inverse transform of x̂(k) exp(−2π² |s k − e_θ|²)
         w = cwt_2d(x, (dy, dx), s, [float(theta)], periodic=periodic)
         power = squared_magnitude(w[..., 0, :, :], xp)
         total = power if total is None else total + power

@@ -32,7 +32,7 @@ needs_jax = pytest.mark.jax
 GRID_KINDS = ("numpy", "jax")
 
 #: The kinds of a function that calls functax, whose namespace is NumPy or JAX: it
-#: reads any other array as NumPy, so diagnostix refuses one (jejjohnson/diagnostix#103).
+#: reads any other array as NumPy, so diagnostix refuses one (diagnostix#103).
 FUNCTAX_KINDS = ("numpy", "jax")
 
 #: The kinds of a function that does not run on dask, as its docstring says: dask
