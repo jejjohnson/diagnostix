@@ -461,7 +461,7 @@ class TestRoc:
         xs, xr = xskillscore()
         p, o = self.forecast(51, 3, 80)
         fpr, tpr, area = xs.roc(
-            xr.DataArray(o, dims=("y", "x")),
+            xr.DataArray(o.astype(float), dims=("y", "x")),
             xr.DataArray(p, dims=("y", "x")),
             self.THRESHOLDS,
             dim="x",
