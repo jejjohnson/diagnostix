@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+from functax.filter import band_pass
 from jaxtyping import Float
 from pipekit_array.arrays import (
     boolean_like,
@@ -17,6 +18,7 @@ from pipekit_array.arrays import (
 )
 
 from diagnostix._src.columns.crossing import first_crossing
+from diagnostix._src.functax_calls import functax_errors, require_functax_namespace
 from diagnostix._src.skill.members import axes_of
 from diagnostix._src.skill.moments import Cells, root
 from diagnostix._src.spectra.power import (
@@ -212,9 +214,10 @@ def band_rmse(
 ) -> Any:
     """The root mean square error in bands of wavenumber.
 
-    The error is filtered to the modes with k_min ≤ |k| < k_max, and its square
-    averaged over the plane. Without weights, the squares of bands that cover
-    every wavenumber once add up to the mean square error.
+    The error is filtered to the modes with k_min ≤ |k| < k_max by
+    `functax.filter.band_pass`, and its square averaged over the plane. Without
+    weights, the squares of bands that cover every wavenumber once add up to the
+    mean square error.
 
     The box is periodic, and nothing is tapered: a field that is not periodic has
     an error at its edges in every band.
@@ -233,7 +236,7 @@ def band_rmse(
         place of (y, x). A NaN in a field makes every band NaN.
 
     Raises:
-        BackendError: If a field is a DataArray or of another library.
+        BackendError: If a field is a DataArray, or neither NumPy nor JAX.
         ValidationError: If a band is empty, reversed or negative, ``spacing`` is
             not positive, or there are fewer than 2 points along an axis.
 
@@ -246,29 +249,29 @@ def band_rmse(
         array([0.        , 1.41421356])
     """
     steps = checked_spacing(spacing, 2)
+    limits = _checked_bands(bands)
     given = () if weights is None else (weights,)
     xp, (p, r, *w) = floating_inputs(prediction, reference, *given)
+    require_functax_namespace(xp, "band_rmse")
     p, r = xp.broadcast_arrays(p, r)
-    shape = require_samples(p, 2)
-    modes = _band_modes(bands, (shape[0], shape[1]), steps)
-    z = xp.fft.rfftn(p - r, axes=(-2, -1))[..., None, :, :]
-    kept = xp.where(table_like(modes, p, xp), z, xp.zeros_like(z))
-    filtered = xp.fft.irfftn(kept, s=shape, axes=(-2, -1))
+    require_samples(p, 2)
+    error = p - r
+    with functax_errors():
+        # the modes of ŷ − y with k_min ≤ |k| < k_max, one band at a time
+        filtered = [
+            band_pass(error, steps, low, high, axes=(-2, -1)) for low, high in limits
+        ]
+    filtered = xp.stack(filtered, axis=-3)
     used = xp.broadcast_to(w[0], p.shape) if w else xp.ones_like(p)
     cells = Cells(xp, used[..., None, :, :], (-2, -1))
     return root(xp, cells.mean(filtered**2))
 
 
-def _band_modes(
-    bands: Sequence[tuple[float, float]],
-    shape: tuple[int, int],
-    steps: tuple[float, ...],
-) -> np.ndarray:
-    """Which modes of an ``rfftn`` are in each band, (band, Ny, Nx//2 + 1).
+def _checked_bands(bands: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The bands as (k_min, k_max) pairs of floats.
 
     Raises:
-        ValidationError: If there is no band, or one is empty, reversed or
-            negative.
+        ValidationError: If there is no band, or one is reversed or negative.
     """
     limits = np.asarray(bands, dtype=np.float64)
     if limits.ndim != 2 or limits.shape[-1] != 2 or limits.shape[0] == 0:
@@ -277,15 +280,7 @@ def _band_modes(
     if not ((limits[:, 0] >= 0.0) & (limits[:, 0] < limits[:, 1])).all():
         msg = f"a band must be 0 ≤ k_min < k_max, got {bands!r}"
         raise ValidationError(msg)
-    (ny, nx), (dy, dx) = shape, steps
-    ky, kx = np.fft.fftfreq(ny, dy)[:, None], np.fft.rfftfreq(nx, dx)
-    size = np.hypot(ky, kx)
-    modes = (size >= limits[:, :1, None]) & (size < limits[:, 1:, None])
-    for band, some in zip(limits, modes.any(axis=(1, 2)), strict=True):
-        if not some:
-            msg = f"no wavenumber of this grid is in the band {tuple(band.tolist())}"
-            raise ValidationError(msg)
-    return modes
+    return [(float(low), float(high)) for low, high in limits]
 
 
 def psd_score_2d(

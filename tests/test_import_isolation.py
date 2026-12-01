@@ -12,7 +12,7 @@ import sys
 
 
 #: The stack libraries diagnostix may import at runtime (AGENTS.md, "Boundaries").
-ALLOWED = {"geophysix", "gridax", "pipekit_array", "pipekit_ops"}
+ALLOWED = {"functax", "geophysix", "gridax", "pipekit_array", "pipekit_ops"}
 
 #: Every import package of the stack, so that a new one is noticed by name.
 STACK = ALLOWED | {

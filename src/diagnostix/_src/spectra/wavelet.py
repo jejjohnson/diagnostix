@@ -9,7 +9,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from statistics import NormalDist
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from functax.transform import Mother, cone_of_influence, cwt, icwt
@@ -184,7 +184,8 @@ def wavelet_transform(
         scales=tuple(s.tolist()),
         spacing=step,
         mother=kind.name,
-        param=float(kind.param),
+        # functax's mother holds its parameter as a float once it is built
+        param=cast(float, kind.param),
         periodic=periodic,
     )
 

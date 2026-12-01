@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from _backends import (
     EAGER_KINDS,
+    FUNCTAX_KINDS,
     GRID_KINDS,
     assert_backends_agree,
     assert_refuses_dataarrays,
@@ -998,7 +999,7 @@ class TestBandRmse:
             return band_rmse(p, r, 1.0, self.BANDS, weights=w)
 
         p, r, w = noise(91, 2, 6, 7), noise(92, 6, 7), 0.5 + noise(93, 6, 7) ** 2
-        assert_backends_agree(of, p, r, w, rtol32=1e-4)
+        assert_backends_agree(of, p, r, w, rtol32=1e-4, kinds=FUNCTAX_KINDS)
         assert_traces(of, p[None], r[None], w[None])
         assert_refuses_dataarrays(of, p, r, w)
         assert_grad_matches_fd(lambda p: of(p, r, w), p[0])

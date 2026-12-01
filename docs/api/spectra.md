@@ -84,7 +84,7 @@ A slope is `NaN` where its band holds fewer than two bins, or a bin without powe
 
 ## Wavelets
 
-A spectrum of a whole record hides when its variance came. `wavelet_transform` is the continuous transform of Torrence and Compo (1998), with a Morlet, a Paul or a derivative-of-Gaussian mother.
+A spectrum of a whole record hides when its variance came. `wavelet_transform` is the continuous transform of Torrence and Compo (1998), with a Morlet, a Paul or a derivative-of-Gaussian mother. The transform, its inverse, the mothers and the cones are functax's (`functax.transform`); diagnostix detrends first and keeps the record, the significance and the local spectrum. A caller who wants the bare transform imports it from functax.
 
 ```python
 from diagnostix.spectra import (
@@ -104,7 +104,7 @@ shown = (out.power > threshold[..., None]) & out.inside_cone
 enso = inverse_wavelet_transform(out, band=(24.0, 84.0))
 ```
 
-Under JAX only the coefficients are traced: the scales, the mother and the cone are static. A series that is not `periodic` is padded with zeros to twice its length, so nothing wraps, and `inside_cone` says which coefficients do not feel the ends. The mean is at no scale: it is removed first, and the inverse does not give it back.
+The wavelet functions run on NumPy and JAX, the namespaces functax takes, and refuse other arrays. Under JAX only the coefficients are traced: the scales, the mother and the cone are static. A series that is not `periodic` is padded with zeros to twice its length, so nothing wraps, and `inside_cone` says which coefficients do not feel the ends. The mean is at no scale: it is removed first, and the inverse does not give it back.
 
 `wavelet_power_2d` is an isotropic spectrum about each point: its integral over wavenumber is the variance there, and its mean over the plane is an `isotropic_spectrum` smoothed over about a quarter of k.
 

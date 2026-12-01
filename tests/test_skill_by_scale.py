@@ -13,7 +13,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from _backends import EAGER_KINDS, assert_backends_agree, assert_refuses_dataarrays
+from _backends import (
+    EAGER_KINDS,
+    FUNCTAX_KINDS,
+    assert_backends_agree,
+    assert_refuses_dataarrays,
+)
 from pipekit_array.testing import (
     assert_grad_matches_fd,
     assert_matches_oracle,
@@ -301,7 +306,9 @@ class TestWaveletPsdScore:
             return out.score, wavelet_resolved_scale(out)
 
         pred, ref = (a[:16, :16] for a in self.fields())
-        assert_backends_agree(of, pred, ref, rtol=1e-10, rtol32=1e-3, kinds=EAGER_KINDS)
+        assert_backends_agree(
+            of, pred, ref, rtol=1e-10, rtol32=1e-3, kinds=FUNCTAX_KINDS
+        )
         assert_traces(of, pred[None], ref[None], rtol=1e-10)
         assert_refuses_dataarrays(of, pred, ref)
 

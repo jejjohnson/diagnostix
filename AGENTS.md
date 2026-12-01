@@ -28,8 +28,8 @@ The public API is the set of public modules below; private code lives in `src/di
 
 ### Boundaries
 
-- **Layer rule.** diagnostix imports gridax, geophysix and the array backend of `pipekit_array`, and nothing else from the GeoStack at runtime. It never imports functax, integrix, gaussx, geotoolz or any GeoModels library; xrops, plumax and sesmax-ocean import it. functax is a reference library in the tests. `tests/test_import_isolation.py` checks this.
-- **Runtime dependencies**: `numpy>=2.0`, `jaxtyping`, `gridax`, `geophysix` and `pipekit-array[numpy,compat]`, with the `pipekit-ops` it brings. None of the stack's packages is on PyPI, so they are pinned to git tags, and every pipekit package to one tag, the one that gridax and geophysix pin. JAX and xarray are extras.
+- **Layer rule.** diagnostix imports gridax, geophysix, functax and the array backend of `pipekit_array`, and nothing else from the GeoStack at runtime. It never imports integrix, gaussx, geotoolz or any GeoModels library; xrops, plumax and sesmax-ocean import it. functax owns the transforms, the filters and the EOF basis, and diagnostix keeps the statistics on top ([jejjohnson/geostack#355](https://github.com/jejjohnson/geostack/issues/355)). `tests/test_import_isolation.py` checks this.
+- **Runtime dependencies**: `numpy>=2.0`, `jaxtyping`, `gridax`, `geophysix`, `functax` (its NumPy-only base install) and `pipekit-array[numpy,compat]`, with the `pipekit-ops` it brings. None of the stack's packages is on PyPI, so they are pinned to git tags, and every pipekit package to one tag, the one that gridax and geophysix pin. JAX and xarray are extras.
 - **Ownership test.** Does it take a field and say something about it, and does no library below already name it? Then it belongs here. A quantity gridax already names (curl, divergence, kinetic energy, strain, Okubo–Weiss, geostrophic velocity, shallow-water potential vorticity) stays gridax's, on every grid. A fact at a point (density, θ, wind speed, Coriolis) is geophysix's. Labels, CF and dask are xrops'. Benchmarks are pipekit-evaluate's. Extremes are xtremax's, and Lagrangian analysis is tracerax's.
 - **Trajectories.** The scores of a trajectory that take arrays of positions alone are here (`trajectories`, moved from tracerax in [#75](https://github.com/jejjohnson/diagnostix/issues/75)); what needs a run of particles (FTLE, residence, connectivity) stays tracerax's, which diagnostix never imports.
 - **No convenience aliases.** A one-line combination of functions the stack has (absolute vorticity, eddy kinetic energy, f from latitude) is written by the caller, and the docs show it.
@@ -46,11 +46,12 @@ Each foundation brings a rule. Breaking one runs fine on your machine and fails 
 | **pipekit-array** (`pipekit_array.arrays`) | The namespace, the dtype and the device of a call; masked sums, means and groups; records as pytrees | A change to them is made there. Only functions of the array API standard are called on the namespace; `array_api_strict` in the tests refuses the rest. |
 | **gridax** | Grids, masks, derivatives, `area_weights`, and the diagnostics it names | No stencil, metric term or cell area is written here when gridax has it. gridax does not run on `array_api_strict`, so a function that calls it is tested on NumPy and JAX. |
 | **geophysix** | Constants and facts at a point | No constant or Earth radius is written here. |
+| **functax** (base install, NumPy only) | The wavelet transforms and their cones, the band filter, the EOF basis | No transform, filter or basis is written here. functax takes NumPy and JAX arrays only, so a function that calls it refuses other arrays (`require_functax_namespace`) and is tested with `kinds=FUNCTAX_KINDS`. |
 | **JAX** (extra `jax`) | The same functions under `jit`, `vmap` and `grad` | Never imported at module level, and nothing inside the library calls `jax.jit`: the caller jits once, at the top. |
 | **xarray** (extra `xarray`) | A DataArray in, a DataArray out, for elementwise functions only | Imported only when a DataArray arrives. |
 | **`dataclasses`** | Results that hold several arrays | `frozen=True`, registered as JAX pytrees once JAX loads. |
 | **scipy, hypothesis, array-api-strict** (the `test` group) | Reference results and property tests | Never a runtime import. |
-| **MetPy, xrft, xskillscore, scikit-learn, functax** (the `oracles` group) | Reference results | Only the job "reference libraries" installs them; an oracle test skips when its package is missing. xrops is never one of them, because it imports diagnostix. |
+| **MetPy, xrft, xskillscore, scikit-learn, functax[jax]** (the `oracles` group) | Reference results | Only the job "reference libraries" installs them; an oracle test skips when its package is missing. xrops is never one of them, because it imports diagnostix. |
 | **pytest + `--doctest-modules`** | The suite and every docstring `Examples:` block | An example's expected output is what the code prints; a stale example is a failing test. |
 
 ## Reuse before you write
@@ -86,6 +87,7 @@ Before writing a helper, a constant, a conversion or a formula, find out whether
 | The cells of a score, a root with a gradient at 0, a ratio that is ∞ over 0 | `paired_inputs`, `root`, `ratio_or_inf` from `diagnostix._src.skill.moments` |
 | The members and cases of an ensemble score | `ensemble_inputs` from `diagnostix._src.skill.members` |
 | The face lengths of a grid, a mean onto its faces | `face_lengths`, `face_mean` from `diagnostix._src.budgets.faces` |
+| A wavelet transform, a band-pass filter, an EOF basis | `functax.transform`, `functax.filter`, `functax.basis.eigen`; inside, `require_functax_namespace` and `functax_errors` from `diagnostix._src.functax_calls` |
 | A new exception for a bad argument | `ValidationError` |
 
 ## The contracts
@@ -98,7 +100,7 @@ These are the decisions of [#15](https://github.com/jejjohnson/diagnostix/issues
 
 - **Scope.** diagnostix owns a function that takes a field and says something about it, physically or statistically. A quantity gridax already names (curl, divergence, kinetic energy, strain, Okubo–Weiss, geostrophic velocity, shallow-water potential vorticity) stays gridax's, on every grid. A fact at a point (density, θ, wind speed, Coriolis) is geophysix's. Labels, CF and dask are xrops'. Benchmarks are pipekit-evaluate's.
 - **Arrays.** One implementation in functions of the Python array API standard, through `pipekit_array.arrays`. JAX and xarray are never imported at module level. Nothing inside the library calls `jax.jit`; the caller jits once, at the top.
-- **Dependencies.** NumPy, gridax, geophysix and `pipekit-array[numpy,compat]`. Nothing else from the stack at runtime.
+- **Dependencies.** NumPy, gridax, geophysix, functax and `pipekit-array[numpy,compat]`. Nothing else from the stack at runtime.
 - **Labels.** Elementwise functions carry pipekit's `@elementwise()` and take DataArrays. Functions over a grid or an axis take plain arrays, and xrops wraps them; a DataArray there raises `BackendError`, so labels are never lost silently.
 - **Axes.** A field on a grid ends in (y, x), on a collocated gridax grid, with any leading axes. A function along one axis takes `axis=-1`.
 - **Missing data.** Boolean, True = use. Functions on a grid take gridax's `mask=`; statistics take `valid=`. A NaN in a valid cell gives NaN. An undefined result is NaN through a double `where`, so that gradients of the other cells stay finite.
@@ -133,7 +135,7 @@ Most rules here are tests, so CI tells you when one breaks. Read a test's docstr
 | `tests/test_exceptions.py` | The hierarchy: every error is a `DiagnostixError`, which is a `ValueError`; `BackendError` is pipekit's |
 | `tests/test_build_docs.py` | The two-tool docs pipeline: inventory parsing, anchor repair, link checking, the inventory port and the absolute nav URL in `docs/myst.yml`, the files copied to the site root (`ROOT_FILES`) |
 | `tests/conftest.py` | `jax_enable_x64` is on whenever JAX is importable; tests marked `jax` or `xarray` are skipped when it is not |
-| `tests/test_import_isolation.py` | Importing every module loads neither JAX nor xarray, and no stack library but gridax, geophysix, pipekit-array and pipekit-ops |
+| `tests/test_import_isolation.py` | Importing every module loads neither JAX nor xarray, and no stack library but gridax, geophysix, functax, pipekit-array and pipekit-ops |
 | `tests/test_harness.py` | The checks of `pipekit_array.testing` pass on toy functions, each closed form and library in `tests/_oracles.py` agrees with an independent evaluation, and every stored xrops value is what its name says |
 | CI job "without JAX and xarray" | The base install imports and passes the tests with neither installed |
 | CI job "reference libraries" | The `oracles` group resolves, and the comparisons with it pass |

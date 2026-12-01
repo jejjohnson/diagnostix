@@ -21,7 +21,7 @@ The diff (`git diff <base>...HEAD`, default base `main`) or the files / commit r
    - a hand-written Earth radius, g, rotation rate or gas constant → `geophysix.earth`, `geophysix.constants.STANDARD`;
    - a density, a potential temperature, a Coriolis parameter, a wind speed → geophysix;
    - a finite difference, a curl, a divergence, a strain, an Okubo–Weiss, a geostrophic velocity, a kinetic energy, a cell area or an area mean → gridax;
-   - a generic basis or an FFT helper → not a runtime import here, but check that functax does not name it for the caller;
+   - a transform, a filter, a basis or an FFT helper → functax's (`functax.transform`, `functax.filter`, `functax.basis`), called from here, never rewritten;
    - an alias that only combines functions the stack has → delete it and show the combination in the docs;
    - an array-namespace switch or an `xr.apply_ufunc` call → `pipekit_array.arrays`;
    - a new exception class for a bad argument → `ValidationError`;

@@ -134,7 +134,7 @@ bands = [(0, 1 / 200e3), (1 / 200e3, 1 / 50e3), (1 / 50e3, np.inf)]
 by_band = band_rmse(maps, truth, 10e3, bands)
 ```
 
-The resolved wavelength is interpolated in log k, and is `NaN` where the score never falls to the level. The squares of `band_rmse` over bands that cover every wavenumber add up to the mean square error; it filters a periodic box and tapers nothing.
+The resolved wavelength is interpolated in log k, and is `NaN` where the score never falls to the level. The squares of `band_rmse` over bands that cover every wavenumber add up to the mean square error; it filters a periodic box with `functax.filter.band_pass` and tapers nothing.
 
 The same ratio has three more spectra under it, so each PSD score of xrops is one call:
 

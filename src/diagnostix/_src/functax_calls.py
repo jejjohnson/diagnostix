@@ -9,7 +9,7 @@ reads any other array as NumPy.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Iterator
+from collections.abc import Generator
 from types import ModuleType
 
 from functax.exceptions import ValidationError as FunctaxValidationError
@@ -39,7 +39,7 @@ def require_functax_namespace(xp: ModuleType, name: str) -> None:
 
 
 @contextlib.contextmanager
-def functax_errors() -> Iterator[None]:
+def functax_errors() -> Generator[None]:
     """Raise a bad argument that functax finds as a `ValidationError` of ours."""
     try:
         yield
