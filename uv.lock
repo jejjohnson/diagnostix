@@ -454,13 +454,13 @@ typecheck = [
 
 [package.metadata]
 requires-dist = [
-    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.10" },
-    { name = "gridax", git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.3.4" },
+    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11" },
+    { name = "gridax", git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.0" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.38" },
     { name = "jaxtyping", specifier = ">=0.3" },
     { name = "numpy", specifier = ">=2.0" },
-    { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-array-v0.3.0" },
-    { name = "pipekit-ops", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-array-v0.3.0" },
+    { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1" },
+    { name = "pipekit-ops", git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1" },
     { name = "xarray", marker = "extra == 'xarray'", specifier = ">=2024.10" },
 ]
 provides-extras = ["jax", "xarray"]
@@ -681,8 +681,8 @@ jax = [
 
 [[package]]
 name = "geophysix"
-version = "0.0.10"
-source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.10#3f3fd0774e40d2582df936d5f6cb2686cfa458af" }
+version = "0.0.11"
+source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11#7c7465d594fc4ac90e493cd75060beb7366e3675" }
 dependencies = [
     { name = "numpy" },
     { name = "pipekit-array", extra = ["compat", "numpy"] },
@@ -702,8 +702,8 @@ wheels = [
 
 [[package]]
 name = "gridax"
-version = "0.3.4"
-source = { git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.3.4#17ec4b5cb178828edeb7c57b5c3689238a9df315" }
+version = "0.4.0"
+source = { git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.0#f9146f3c1b605ae34510779d0a5fe64a7d33a6ce" }
 dependencies = [
     { name = "geophysix" },
     { name = "jaxtyping" },
@@ -1711,8 +1711,8 @@ wheels = [
 
 [[package]]
 name = "pipekit-array"
-version = "0.3.0"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-array-v0.3.0#8213f3a766d41c1e8afd907e8134b82479a215d0" }
+version = "0.3.2"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
 dependencies = [
     { name = "pipekit-ops" },
 ]
@@ -1728,7 +1728,7 @@ numpy = [
 [[package]]
 name = "pipekit-ops"
 version = "0.4.0"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-array-v0.3.0#8213f3a766d41c1e8afd907e8134b82479a215d0" }
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
 
 [[package]]
 name = "platformdirs"
