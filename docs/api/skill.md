@@ -104,6 +104,20 @@ p_value = 2 * scipy.stats.t.sf(abs(out.statistic), out.degrees_of_freedom)
 
 The statistic is positive where the first method is worse. SciPy is not a dependency, so the p-value is the caller's line.
 
+## Three measurements, no truth
+
+Triple collocation estimates the error variance of each of three collocated measurements of one quantity (a satellite product, a reanalysis and in-situ stations, say) without knowing the truth. Each is a line of the signal plus an error, and the errors are uncorrelated with the signal and with each other.
+
+```python
+from diagnostix.skill import triple_collocation
+
+# satellite, reanalysis, buoy: (N, Ny, Nx), the N matchups on the first axis
+out = triple_collocation(satellite, reanalysis, buoy, valid=matched)
+sigma2_satellite, sigma2_reanalysis, sigma2_buoy = out.error_variance
+```
+
+Each error variance is in the square of its own measurement's unit; `sensitivity` says how much y and z change for a change of x by 1, and `snr` the share of each one's variance that is signal. Where two of the three do not covary there is no common signal, and every estimate is `NaN`. Sampling error can make an error variance negative, and it is returned as it is.
+
 ::: diagnostix.skill
     options:
       show_root_heading: false
