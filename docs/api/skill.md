@@ -162,6 +162,32 @@ wavelength = resolved_scale(track)  # km
 - **`wavelet_psd_score`** is NaN where a point is not trusted at a scale: inside the spectrum's cone by default (`LocalSpectrum.inside_cone`), or the mask given as `trusted`. `wavelet_resolved_scale` crosses the score from the largest trusted scale down, and has no crossing where the largest is already below the level.
 - **`segmented_psd_score`** leaves a window out of both spectra where either series has a gap. For the score of each window, as xrops keeps them to average by region, give the windows of `segment_signal` as rows.
 
+The same ratio has three more spectra under it, so each PSD score of xrops is one call:
+
+```python
+from diagnostix.skill import (
+    psd_score_2d,
+    resolved_scale,
+    segmented_psd_score,
+    wavelet_psd_score,
+    wavelet_resolved_scale,
+)
+from diagnostix.spectra import segment_signal
+
+# a section (lat, time, lon): the wavenumber–frequency score, averaged over lat
+plane = psd_score_2d(section, truth_section, (dt, dx), average=0)
+# where in a map, and at which scale: a wavelet spectrum about each point
+local = wavelet_psd_score(ssh, truth, 10e3, scales=[40e3, 80e3, 160e3, 320e3])
+wavelength_map = wavelet_resolved_scale(local)  # m, NaN where no scale is trusted
+# along a track with gaps: Welch spectra over the whole windows
+track = segmented_psd_score(along, truth_along, fs=1 / 7.0, npt=128, gap_indices=gaps)
+wavelength = resolved_scale(track)  # km
+```
+
+- **`psd_score_2d`** is the two-sided score of `power_spectrum_2d` over the last two axes. The space–time summary of the data challenges keeps the quadrant where both wavenumbers are positive; the contour where it crosses a level (`resolved_scale_2d` in xrops) needs a contour finder and stays with xrops.
+- **`wavelet_psd_score`** is NaN where a point is not trusted at a scale: inside the spectrum's cone by default (`LocalSpectrum.inside_cone`), or the mask given as `trusted`. `wavelet_resolved_scale` crosses the score from the largest trusted scale down, and has no crossing where the largest is already below the level.
+- **`segmented_psd_score`** leaves a window out of both spectra where either series has a gap. For the score of each window, as xrops keeps them to average by region, give the windows of `segment_signal` as rows.
+
 ## Structure
 
 A field that is right but a little displaced, an eddy 20 km off, scores badly point by point. `gradient_difference` compares the gradients of two fields instead, so a constant offset cancels, and `phase_shift_error` finds the whole-cell shift that best aligns them.
