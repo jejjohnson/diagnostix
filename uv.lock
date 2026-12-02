@@ -396,6 +396,7 @@ name = "diagnostix"
 version = "0.0.11"
 source = { editable = "." }
 dependencies = [
+    { name = "functax" },
     { name = "geophysix" },
     { name = "gridax" },
     { name = "jaxtyping" },
@@ -454,6 +455,7 @@ typecheck = [
 
 [package.metadata]
 requires-dist = [
+    { name = "functax", git = "https://github.com/jejjohnson/functax?tag=v0.0.16" },
     { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11" },
     { name = "gridax", git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.0" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.38" },
@@ -486,7 +488,7 @@ docs = [
 ]
 lint = [{ name = "ruff", specifier = ">=0.17.4" }]
 oracles = [
-    { name = "functax", extras = ["jax"], git = "https://github.com/jejjohnson/functax?rev=v0.0.13" },
+    { name = "functax", extras = ["jax"], git = "https://github.com/jejjohnson/functax?tag=v0.0.16" },
     { name = "metpy", specifier = ">=1.6" },
     { name = "scikit-learn", specifier = ">=1.5" },
     { name = "scoringrules", specifier = ">=0.8" },
@@ -664,8 +666,8 @@ wheels = [
 
 [[package]]
 name = "functax"
-version = "0.0.13"
-source = { git = "https://github.com/jejjohnson/functax?rev=v0.0.13#718ba0648383eab298e9b11bf281be76ff3a374a" }
+version = "0.0.16"
+source = { git = "https://github.com/jejjohnson/functax?tag=v0.0.16#eb05ca85ebd4cbbb1a7c375a0fd42b30ad1f97f0" }
 dependencies = [
     { name = "numpy" },
 ]
