@@ -456,8 +456,8 @@ typecheck = [
 [package.metadata]
 requires-dist = [
     { name = "functax", git = "https://github.com/jejjohnson/functax?tag=v0.0.16" },
-    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11" },
-    { name = "gridax", git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.0" },
+    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12" },
+    { name = "gridax", git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.3" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.38" },
     { name = "jaxtyping", specifier = ">=0.3" },
     { name = "numpy", specifier = ">=2.0" },
@@ -683,8 +683,8 @@ jax = [
 
 [[package]]
 name = "geophysix"
-version = "0.0.11"
-source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11#7c7465d594fc4ac90e493cd75060beb7366e3675" }
+version = "0.0.12"
+source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12#fd978d0b1c163fe0af0cac6cad4f3ae6cb8cbeda" }
 dependencies = [
     { name = "numpy" },
     { name = "pipekit-array", extra = ["compat", "numpy"] },
@@ -704,8 +704,8 @@ wheels = [
 
 [[package]]
 name = "gridax"
-version = "0.4.0"
-source = { git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.0#f9146f3c1b605ae34510779d0a5fe64a7d33a6ce" }
+version = "0.4.3"
+source = { git = "https://github.com/jejjohnson/gridax?subdirectory=packages%2Fgridax&tag=gridax-v0.4.3#3770baaa73e41499aea367025b9e386fc20e8158" }
 dependencies = [
     { name = "geophysix" },
     { name = "jaxtyping" },
