@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.12](https://github.com/jejjohnson/diagnostix/compare/v0.0.11...v0.0.12) (2026-12-02)
+
+
+### Features
+
+* **skill:** contingency tables, categorical scores and probability scores ([#106](https://github.com/jejjohnson/diagnostix/issues/106)) ([d00a793](https://github.com/jejjohnson/diagnostix/commit/d00a79313bcf4d27327b57dcca2cf142fd25acc7))
+* **skill:** crps_gaussian, crps_quadrature and the robust point scores ([#107](https://github.com/jejjohnson/diagnostix/issues/107)) ([41360d5](https://github.com/jejjohnson/diagnostix/commit/41360d5dcb5ae8909eb38eb2d79b4be550a4af79))
+* **skill:** effective sample size, correlation, sign and half-width tests, p-value adjustment ([#108](https://github.com/jejjohnson/diagnostix/issues/108)) ([3ea0d47](https://github.com/jejjohnson/diagnostix/commit/3ea0d47df2e11fb96bebfe395acfaf3ea7f78b90))
+* **skill:** geostrophic imbalance and RMS divergence on a C-grid ([#112](https://github.com/jejjohnson/diagnostix/issues/112)) ([45d7d4d](https://github.com/jejjohnson/diagnostix/commit/45d7d4d611775011d055ee2b0e40d559cd6a4a20))
+* **skill:** the PSD scores on two axes, wavelet and along-track, rmse_skill and pv_drift ([#109](https://github.com/jejjohnson/diagnostix/issues/109)) ([772a53a](https://github.com/jejjohnson/diagnostix/commit/772a53a0e18610ea8a0ac02a5f5f4364b34f9871))
+
 ## [0.0.11](https://github.com/jejjohnson/diagnostix/compare/v0.0.10...v0.0.11) (2026-12-01)
 
 
