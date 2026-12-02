@@ -1,4 +1,4 @@
-"""The arguments of a function on a collocated grid."""
+"""The arguments of a function on a grid, collocated or staggered."""
 
 from __future__ import annotations
 
@@ -12,10 +12,13 @@ from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
 
 
-__all__ = ["grid_inputs", "require_collocated"]
+__all__ = ["grid_inputs", "require_collocated", "require_grid"]
 
 #: The grids of a function on a grid: 2-D, every field at the same points.
 COLLOCATED = (gridax.CartesianAGrid2D, gridax.SphericalAGrid2D)
+
+#: The 2-D Arakawa C-grids: u at U, v at V, a scalar at T, ghost ring included.
+STAGGERED = (gridax.CartesianCGrid2D, gridax.SphericalCGrid2D)
 
 
 def grid_inputs(
@@ -23,6 +26,7 @@ def grid_inputs(
     *fields: ArrayLike,
     broadcast: tuple[ArrayLike, ...] = (),
     params: tuple[Any, ...] = (),
+    grids: tuple[type, ...] = COLLOCATED,
 ) -> tuple[ModuleType, list[Any]]:
     """The namespace of a call on a grid, and its fields in one floating dtype.
 
@@ -32,16 +36,17 @@ def grid_inputs(
         broadcast: Values that need only broadcast against a field, as a Coriolis
             parameter of each row.
         params: Python floats or 0-d arrays, as in `floating_inputs`.
+        grids: The kinds of grid the function takes.
 
     Returns:
         The namespace, and ``fields`` then ``broadcast`` as arrays.
 
     Raises:
         BackendError: If a value is a DataArray or of another library.
-        ValidationError: If the grid is not collocated and 2-D, or a field does
-            not end in its shape.
+        ValidationError: If the grid is not one of ``grids``, or a field does not
+            end in its shape.
     """
-    require_collocated(grid)
+    require_grid(grid, grids)
     xp, arrays = floating_inputs(*fields, *broadcast, params=params)
     for field in arrays[: len(fields)]:
         if tuple(field.shape[-2:]) != grid.shape:
@@ -59,7 +64,16 @@ def require_collocated(grid: Any) -> None:
     Raises:
         ValidationError: If it is not.
     """
-    if not isinstance(grid, COLLOCATED):
-        names = " or ".join(kind.__name__ for kind in COLLOCATED)
+    require_grid(grid, COLLOCATED)
+
+
+def require_grid(grid: Any, grids: tuple[type, ...]) -> None:
+    """Raise unless a grid is one of ``grids``.
+
+    Raises:
+        ValidationError: If it is not.
+    """
+    if not isinstance(grid, grids):
+        names = " or ".join(kind.__name__ for kind in grids)
         msg = f"'grid' must be a {names}, got {type(grid).__name__}"
         raise ValidationError(msg)

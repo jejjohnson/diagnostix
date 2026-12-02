@@ -195,7 +195,7 @@ divergence = rms_divergence(u, v, grid, mask=mask)  # s⁻¹
 inversions = density_inversion_fraction(rho, -depth, axis=0, valid=wet)
 ```
 
-`geostrophic_imbalance` and `rms_divergence` are means over the wet cells weighted by area, on a collocated grid, and their gradients are 0 at a balanced and at a non-divergent flow. `qg_balance_residual` compares a potential vorticity with that of its own streamfunction, on the Cartesian C-grid of `gridax.qg_potential_vorticity`. A resting state has no imbalance (`NaN`).
+`geostrophic_imbalance` and `rms_divergence` are means over the wet cells weighted by area, and their gradients are 0 at a balanced and at a non-divergent flow. They take a collocated grid, or the C-grid a model runs on: u at U, v at V and the height at T, ghost ring included. There the forces of the imbalance stay at U and V (`gridax.gradient` and the energy-conserving `gridax.coriolis`, so on a `gridax.CartesianCGrid2D` only), the divergence is taken from the faces to T, and each mean is over the wet points inside the ghost ring, weighted by the area around each. `qg_balance_residual` compares a potential vorticity with that of its own streamfunction, on the Cartesian C-grid of `gridax.qg_potential_vorticity`. A resting state has no imbalance (`NaN`).
 
 `pv_drift` is the mean over trajectories of std(q)/mean(|q|) along each, 0 for conserved potential vorticity; it needs only the PV along the trajectories, not the run.
 

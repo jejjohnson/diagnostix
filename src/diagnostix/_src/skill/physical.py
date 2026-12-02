@@ -12,11 +12,12 @@ from pipekit_array.arrays import (
     constants_like,
     divide_or_nan,
     floating_inputs,
+    like,
     used_weights,
 )
 
 from diagnostix._src.columns.levels import column_inputs
-from diagnostix._src.grids import grid_inputs
+from diagnostix._src.grids import COLLOCATED, STAGGERED, grid_inputs
 from diagnostix._src.kinematics.geostrophy import geostrophic_residual
 from diagnostix._src.reduce import require_axis
 from diagnostix._src.skill.moments import Cells, root
@@ -31,6 +32,15 @@ __all__ = [
     "qg_balance_residual",
     "rms_divergence",
 ]
+
+#: The grids of `rms_divergence`.
+DIVERGENCE_GRIDS = (*COLLOCATED, *STAGGERED)
+
+#: The grids of `geostrophic_imbalance`: `gridax.coriolis` has no spherical C-grid.
+BALANCE_GRIDS = (*COLLOCATED, gridax.CartesianCGrid2D)
+
+#: The points of a C-grid inside its ghost ring.
+INTERIOR = (..., slice(1, -1), slice(1, -1))
 
 
 def geostrophic_imbalance(
@@ -49,20 +59,29 @@ def geostrophic_imbalance(
     ((⟨r_u²⟩ + ⟨r_v²⟩) / (⟨(f v)²⟩ + ⟨(f u)²⟩))^½, with r the `geostrophic_residual`
     and ⟨·⟩ the mean over the wet cells, weighted by area.
 
+    On a C-grid each force stays where the model has it: r_x = f v̄ − g ∂ₓη at U
+    and r_y = −f ū − g ∂ᵧη at V, with f v̄ and −f ū the energy-conserving
+    `gridax.coriolis` and ∂η the `gridax.gradient`, and
+    ((⟨r_x²⟩_U + ⟨r_y²⟩_V) / (⟨(f v̄)²⟩_U + ⟨(f ū)²⟩_V))^½ over the wet points of
+    each inside the ghost ring.
+
     0 for a geostrophic flow, and about 1 where the pressure gradient has
     nothing to do with the flow. Its gradient at a geostrophic flow is 0.
 
     Args:
-        u: Eastward velocity (m s⁻¹), ending in the grid's (y, x).
-        v: Northward velocity (m s⁻¹), as u.
-        height: η, the height of the surface (m), as u.
-        grid: A `gridax.CartesianAGrid2D` or `gridax.SphericalAGrid2D`.
-        f: Coriolis parameter (s⁻¹), broadcast against u.
+        u: Eastward velocity (m s⁻¹), ending in the grid's (y, x); at U on a
+            C-grid, ghost ring included.
+        v: Northward velocity (m s⁻¹), as u; at V on a C-grid.
+        height: η, the height of the surface (m), as u; at T on a C-grid.
+        grid: A `gridax.CartesianAGrid2D`, `gridax.SphericalAGrid2D` or
+            `gridax.CartesianCGrid2D`.
+        f: Coriolis parameter (s⁻¹), broadcast against u; at T on a C-grid.
         gravity: g (m s⁻²).
-        weights: w ≥ 0 of each cell, broadcast against u; the cell areas if not
-            given.
-        mask: A `gridax.Mask2D`, the wet cells; a dry cell is never read. A row
-            at a pole has no eastward gradient, so it is to be dry.
+        weights: w ≥ 0 of each cell, broadcast against u, at both U and V on a
+            C-grid; the areas around each point if not given.
+        mask: A `gridax.Mask2D`, the wet cells; a dry cell, and on a C-grid a dry
+            face, is never read. A row at a pole has no eastward gradient, so it
+            is to be dry.
 
     Returns:
         The imbalance, dimensionless, u without (y, x). NaN for a state of rest,
@@ -70,8 +89,8 @@ def geostrophic_imbalance(
 
     Raises:
         BackendError: If a field is a DataArray or of another library.
-        ValidationError: If the grid is not collocated and 2-D, or a field does
-            not end in its shape.
+        ValidationError: If the grid is not one of those, or a field does not end
+            in its shape.
 
     Examples:
         >>> import gridax, numpy as np
@@ -89,8 +108,16 @@ def geostrophic_imbalance(
     """
     given = () if weights is None else (weights,)
     xp, (u, v, eta, f, *w) = grid_inputs(
-        grid, u, v, height, broadcast=(f, *given), params=(gravity,)
+        grid,
+        u,
+        v,
+        height,
+        broadcast=(f, *given),
+        params=(gravity,),
+        grids=BALANCE_GRIDS,
     )
+    if isinstance(grid, STAGGERED):
+        return _staggered_imbalance(xp, grid, u, v, eta, f, gravity, w, mask)
     cells, wet = _wet_cells(xp, grid, mask, w, u)
     # before any product: 0 times the derivative of a NaN is NaN
     u, v = _wet(xp, wet, u), _wet(xp, wet, v)
@@ -111,23 +138,28 @@ def rms_divergence(
     """The root mean square of the horizontal divergence.
 
     ⟨(∇·u)²⟩^½, with `gridax.divergence` and ⟨·⟩ the mean over the wet cells,
-    weighted by area. Its gradient at a non-divergent flow is 0.
+    weighted by area. On a C-grid the divergence is taken from the faces to T,
+    and the mean is over the wet T cells inside the ghost ring. Its gradient at a
+    non-divergent flow is 0.
 
     Args:
-        u: Eastward velocity (m s⁻¹), ending in the grid's (y, x).
-        v: Northward velocity (m s⁻¹), as u.
-        grid: A `gridax.CartesianAGrid2D` or `gridax.SphericalAGrid2D`.
+        u: Eastward velocity (m s⁻¹), ending in the grid's (y, x); at U on a
+            C-grid, ghost ring included.
+        v: Northward velocity (m s⁻¹), as u; at V on a C-grid.
+        grid: A `gridax.CartesianAGrid2D`, `gridax.SphericalAGrid2D`,
+            `gridax.CartesianCGrid2D` or `gridax.SphericalCGrid2D`.
         weights: w ≥ 0 of each cell, broadcast against u; the cell areas if not
             given.
-        mask: A `gridax.Mask2D`, the wet cells; a dry cell is never read.
+        mask: A `gridax.Mask2D`, the wet cells; a dry cell, and on a C-grid a dry
+            face, is never read.
 
     Returns:
         The score (s⁻¹), u without (y, x), NaN where no cell is wet.
 
     Raises:
         BackendError: If a field is a DataArray or of another library.
-        ValidationError: If the grid is not collocated and 2-D, or a field does
-            not end in its shape.
+        ValidationError: If the grid is not one of those, or a field does not end
+            in its shape.
 
     Examples:
         >>> import gridax, numpy as np
@@ -139,7 +171,16 @@ def rms_divergence(
         5.0
     """
     given = () if weights is None else (weights,)
-    xp, (u, v, *w) = grid_inputs(grid, u, v, broadcast=given)
+    xp, (u, v, *w) = grid_inputs(grid, u, v, broadcast=given, grids=DIVERGENCE_GRIDS)
+    if isinstance(grid, STAGGERED):
+        # a dry face carries no flow
+        u, v = (
+            _wet(xp, _wet_at(xp, mask, "U", u), u),
+            _wet(xp, _wet_at(xp, mask, "V", v), v),
+        )
+        divergence = gridax.divergence(u, v, grid, mask=mask)
+        cells, wet = _staggered_cells(xp, grid, "T", w, mask, divergence)
+        return root(xp, cells.mean(_wet(xp, wet, divergence[INTERIOR]) ** 2))
     cells, wet = _wet_cells(xp, grid, mask, w, u)
     divergence = gridax.divergence(u, v, grid, mask=mask)
     return root(xp, cells.mean(_wet(xp, wet, divergence) ** 2))
@@ -288,6 +329,66 @@ def _wet_cells(
     w = xp.broadcast_to(w, ref.shape)
     wet = None if mask is None else boolean_like(mask.wet(), ref, xp)
     return Cells(xp, used_weights(xp, ref, w, wet), (-2, -1)), wet
+
+
+def _staggered_imbalance(
+    xp: ModuleType,
+    grid: Any,
+    u: Any,
+    v: Any,
+    eta: Any,
+    f: Any,
+    gravity: float,
+    weights: list[Any],
+    mask: Any,
+) -> Any:
+    """`geostrophic_imbalance` on a Cartesian C-grid, with its forces at U and V."""
+    # before any product: 0 times the derivative of a NaN is NaN
+    u = _wet(xp, _wet_at(xp, mask, "U", u), u)
+    v = _wet(xp, _wet_at(xp, mask, "V", v), v)
+    eta = _wet(xp, _wet_at(xp, mask, "T", eta), eta)
+    # f at every T point, the ghost ring included
+    eta, f = xp.broadcast_arrays(eta, f)
+    g = like(gravity, eta, xp)
+    slope_x, slope_y = gridax.gradient(eta, grid, mask=mask)
+    # f v̄ at U and −f ū at V
+    turn_x, turn_y = gridax.coriolis(u, v, grid, f=f, mask=mask)
+    # r_x = f v̄ − g ∂ₓη
+    r_x = turn_x - g * slope_x
+    # r_y = −f ū − g ∂ᵧη
+    r_y = turn_y - g * slope_y
+    at_u, wet_u = _staggered_cells(xp, grid, "U", weights, mask, r_x)
+    at_v, wet_v = _staggered_cells(xp, grid, "V", weights, mask, r_y)
+
+    def on_u(values: Any) -> Any:
+        return at_u.mean(_wet(xp, wet_u, values[INTERIOR]) ** 2)
+
+    def on_v(values: Any) -> Any:
+        return at_v.mean(_wet(xp, wet_v, values[INTERIOR]) ** 2)
+
+    left = on_u(r_x) + on_v(r_y)
+    coriolis = on_u(turn_x) + on_v(turn_y)
+    return root(xp, divide_or_nan(left, coriolis, xp))
+
+
+def _staggered_cells(
+    xp: ModuleType, grid: Any, at: str, weights: list[Any], mask: Any, ref: Any
+) -> tuple[Cells, Any]:
+    """The points ``at`` of a C-grid inside its ghost ring, and the wet ones.
+
+    Weighted by the area around each point if not otherwise.
+    """
+    w = weights[0] if weights else constants_like(grid.area(at=at), ref, xp)
+    w = xp.broadcast_to(w, ref.shape)[INTERIOR]
+    wet = _wet_at(xp, mask, at, ref)
+    wet = None if wet is None else wet[INTERIOR]
+    inside = ref[INTERIOR]
+    return Cells(xp, used_weights(xp, inside, w, wet), (-2, -1)), wet
+
+
+def _wet_at(xp: ModuleType, mask: Any, at: str, ref: Any) -> Any:
+    """The wet points ``at`` of a mask, or None without one."""
+    return None if mask is None else boolean_like(mask.wet(at=at), ref, xp)
 
 
 def _wet(xp: ModuleType, wet: Any, values: Any) -> Any:
