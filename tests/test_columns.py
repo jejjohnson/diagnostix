@@ -644,7 +644,9 @@ class TestBuoyancyFrequencySquared:
         out = buoyancy_frequency_squared(density, z)
         assert (out > 0).all()
         flipped = buoyancy_frequency_squared(density[:, ::-1], z[:, ::-1])
-        assert_matches_oracle(flipped[:, ::-1], out, rtol=1e-12)
+        # gridax builds the weights by Fornberg's recursion from the first node,
+        # so reversing the column changes their round-off (~2e-12 relative).
+        assert_matches_oracle(flipped[:, ::-1], out, rtol=1e-11)
 
     def test_stored_xrops_values(self) -> None:
         stored = xrops_values("columns")
