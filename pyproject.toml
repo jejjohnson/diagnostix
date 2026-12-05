@@ -101,10 +101,10 @@ docs = [
 [tool.uv.sources]
 # None of these is on PyPI: they resolve from git, by tag. Every pipekit package
 # is pinned to one tag, because uv refuses two refs of one repository.
-gridax = { git = "https://github.com/jejjohnson/gridax", subdirectory = "packages/gridax", tag = "gridax-v0.4.3" }
-geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.12" }
-pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-evaluate-v0.4.1" }
-pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-evaluate-v0.4.1" }
+gridax = { git = "https://github.com/jejjohnson/gridax", subdirectory = "packages/gridax", tag = "gridax-v0.4.6" }
+geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.13" }
+pipekit-ops = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-ops", tag = "pipekit-ops-v0.4.2" }
+pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-ops-v0.4.2" }
 functax = { git = "https://github.com/jejjohnson/functax", tag = "v0.0.16" }
 
 [build-system]
