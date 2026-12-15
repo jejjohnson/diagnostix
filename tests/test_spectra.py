@@ -1574,6 +1574,7 @@ class TestSegmented:
                 assert got.dtype == dtype, kind.name
                 assert_matches_oracle(got, expected.astype(dtype), rtol=0.0)
 
+    @pytest.mark.slow
     def test_backends_and_precision(self) -> None:
         def of(x: Any, y: Any) -> Any:
             options = {"fs": 2.0, "npt": 8, "gap_indices": [25]}

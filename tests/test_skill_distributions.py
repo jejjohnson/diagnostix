@@ -90,6 +90,7 @@ class TestCrpsGaussian:
         out = crps_gaussian([1.0, 1.0, 1.0], [0.0, -1.0, np.nan], [3.0, 3.0, 3.0])
         assert_matches_oracle(out, [2.0, np.nan, np.nan], rtol=0.0)
 
+    @pytest.mark.slow
     def test_backends_and_precision(self) -> None:
         rng = np.random.default_rng(2)
         mu, y = rng.standard_normal((2, 2, 8)) * 3.0

@@ -1892,6 +1892,7 @@ class TestGradientDifference:
         with pytest.raises(ValidationError, match="spacing"):
             gradient_difference(p, r, axes=(1,), spacing=[LAT[::-1] ** 2])
 
+    @pytest.mark.slow
     def test_backends_and_precision(self) -> None:
         def of(p: Any, r: Any) -> Any:
             return gradient_difference(p, r, axes=(1, 2), spacing=(LAT, 0.5))
