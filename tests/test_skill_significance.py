@@ -59,7 +59,7 @@ class TestEffectiveSampleSize:
         moved = effective_sample_size(x.T, y.T, axis=0)
         assert_matches_oracle(moved, both, rtol=1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         x, y = ar1(1, 0.6, 2, 4, 80)
@@ -98,7 +98,7 @@ class TestEffectiveSampleSize:
 
 
 class TestCorrelationTest:
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize("rank", [False, True])
     def test_xskillscore(self, rank: bool) -> None:
         xs, xr = xskillscore()
@@ -115,7 +115,7 @@ class TestCorrelationTest:
         expected = getattr(xs, f"{name}_p_value")(a, b, dim="time")
         assert_matches_oracle(p, expected.values, rtol=1e-9)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore_effective(self) -> None:
         xs, xr = xskillscore()
         stats = pytest.importorskip("scipy.stats")
@@ -166,7 +166,7 @@ class TestCorrelationTest:
 
 
 class TestSignTest:
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         rng = np.random.default_rng(20)
@@ -209,7 +209,7 @@ class TestSignTest:
 
 
 class TestHalfwidthTest:
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         rng = np.random.default_rng(30)
@@ -258,7 +258,7 @@ class TestHalfwidthTest:
 
 
 class TestAdjustPvalues:
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize("method", ["bonferroni", "holm", "fdr_bh"])
     def test_statsmodels(self, method: str) -> None:
         multitest = pytest.importorskip("statsmodels.stats.multitest")

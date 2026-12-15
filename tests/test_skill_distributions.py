@@ -64,7 +64,7 @@ class TestCrpsGaussian:
         expected = sigma * (np.sqrt(2.0) - 1.0) / np.sqrt(np.pi)
         assert_matches_oracle(crps_gaussian(0.0, sigma, 0.0), expected, rtol=1e-15)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         rng = np.random.default_rng(0)
@@ -90,6 +90,7 @@ class TestCrpsGaussian:
         out = crps_gaussian([1.0, 1.0, 1.0], [0.0, -1.0, np.nan], [3.0, 3.0, 3.0])
         assert_matches_oracle(out, [2.0, np.nan, np.nan], rtol=0.0)
 
+    @pytest.mark.slow
     def test_backends_and_precision(self) -> None:
         rng = np.random.default_rng(2)
         mu, y = rng.standard_normal((2, 2, 8)) * 3.0
@@ -126,7 +127,7 @@ class TestCrpsQuadrature:
         # the trapezoid rule on a step of 0.005: an error of h²/12 ∫ |g''|
         assert_matches_oracle(out, crps_gaussian(mu, sigma, y), rtol=0.0, atol=1e-5)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         stats = pytest.importorskip("scipy.stats")

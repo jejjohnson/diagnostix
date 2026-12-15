@@ -407,7 +407,7 @@ class TestAdvection:
         )
         assert_close_to_scale(out, stored[f"{name}_advection"], 1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_metpy(self) -> None:
         stored = xrops_values("kinematics")
         fields = [stored[f"plane_{name}"] for name in ("scalar", "u", "v")]
@@ -510,7 +510,7 @@ class TestFrontogenesis:
         )
         assert_close_to_scale(out, stored["plane_frontogenesis"], 1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_metpy(self) -> None:
         stored = xrops_values("kinematics")
         fields = [stored[f"plane_{name}"] for name in ("scalar", "u", "v")]

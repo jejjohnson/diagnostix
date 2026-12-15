@@ -147,7 +147,7 @@ class TestPowerSpectrum:
         )
         assert_matches_oracle(out.power[:, -1], two_sided[:, 0], rtol=1e-11, atol=1e-13)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xrft(self) -> None:
         x = noise(3, 2, 24)
         for window in WINDOWS:
@@ -1574,6 +1574,7 @@ class TestSegmented:
                 assert got.dtype == dtype, kind.name
                 assert_matches_oracle(got, expected.astype(dtype), rtol=0.0)
 
+    @pytest.mark.slow
     def test_backends_and_precision(self) -> None:
         def of(x: Any, y: Any) -> Any:
             options = {"fs": 2.0, "npt": 8, "gap_indices": [25]}

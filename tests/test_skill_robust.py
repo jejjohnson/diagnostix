@@ -91,7 +91,7 @@ class TestRobust:
         moved = score(np.moveaxis(p, 1, 0), np.moveaxis(r, 1, 0), axis=(1, 0))
         assert float(moved) == pytest.approx(pooled, rel=1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self, name: str) -> None:
         xs, xr = xskillscore()
         p, r = noise(2, 2, 3, 30)

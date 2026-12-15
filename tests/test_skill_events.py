@@ -133,7 +133,7 @@ class TestContingencyTable:
         expected = by_hand(7.0, 2.0, 3.0, 11.0)[name]
         assert float(DICHOTOMOUS[name](table)) == pytest.approx(expected, rel=1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize("name", DICHOTOMOUS)
     def test_xskillscore(self, name: str) -> None:
         xs, xr = xskillscore()
@@ -242,7 +242,7 @@ class TestMulticategory:
         for score in (accuracy, heidke_skill_score, peirce_skill_score, gerrity_score):
             assert float(score(n)) == pytest.approx(float(score(table)), rel=1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize(
         "name", ["accuracy", "heidke_score", "peirce_score", "gerrity_score"]
     )
@@ -298,7 +298,7 @@ class TestBrierScore:
         p, o = rng.random(30), rng.random(30) < 0.5
         assert_matches_oracle(brier_score(p, o), (p - o) ** 2, rtol=1e-15)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         rng = np.random.default_rng(21)
@@ -323,7 +323,7 @@ class TestThresholdBrierScore:
             expected = ((x > t).mean(0) - (y[0] > t)) ** 2
             assert_matches_oracle(out[:, k], expected, rtol=1e-15)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         rng = np.random.default_rng(31)
@@ -381,7 +381,7 @@ class TestRankedProbabilityScore:
         moved = ranked_probability_score(p.T, o.T, category_axis=0)
         assert_matches_oracle(moved, expected, rtol=1e-14)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize("fair", [False, True])
     def test_xskillscore(self, fair: bool) -> None:
         xs, xr = xskillscore()
@@ -456,7 +456,7 @@ class TestRoc:
             assert_matches_oracle(out.hit_rate[:, k], pod, rtol=1e-15)
             assert_matches_oracle(out.false_alarm_rate[:, k], pofd, rtol=1e-15)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         p, o = self.forecast(51, 3, 80)
@@ -518,7 +518,7 @@ class TestRoc:
 class TestDiscrimination:
     EDGES = np.linspace(0.0, 1.0, 6)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xskillscore(self) -> None:
         xs, xr = xskillscore()
         rng = np.random.default_rng(60)
