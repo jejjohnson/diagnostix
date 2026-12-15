@@ -147,7 +147,7 @@ class TestPowerSpectrum:
         )
         assert_matches_oracle(out.power[:, -1], two_sided[:, 0], rtol=1e-11, atol=1e-13)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_xrft(self) -> None:
         x = noise(3, 2, 24)
         for window in WINDOWS:

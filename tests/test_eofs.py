@@ -162,7 +162,7 @@ class TestEofs:
         assert np.isnan(out.explained_variance).all()
         assert_matches_oracle(out.principal_components, np.zeros((4, 2)), rtol=0.0)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_scikit_learn(self) -> None:
         x = noise(7, 25, 12)
         x = x - x.mean(axis=0)
@@ -176,7 +176,7 @@ class TestEofs:
         share = variance / np.sum(np.var(x, axis=0, ddof=1))
         assert_matches_oracle(out.explained_variance, share, rtol=1e-11)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_functax(self) -> None:
         x = noise(8, 25, 12)
         x = x - x.mean(axis=0)

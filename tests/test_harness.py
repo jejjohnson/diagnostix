@@ -400,7 +400,7 @@ class TestStoredXropsValues:
             assert_matches_oracle(stored[name], expected, rtol=1e-12)
 
 
-@pytest.mark.oracle
+@pytest.mark.validation
 class TestLibraries:
     """Each library against a closed form, so that a wrong call shows."""
 

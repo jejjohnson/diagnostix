@@ -236,7 +236,7 @@ class TestStored:
         ):
             assert_matches_oracle(score(*pair, axis=-1), stored[name], rtol=1e-12)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     def test_scikit_learn(self) -> None:
         metrics = pytest.importorskip("sklearn.metrics")
         p, r, w = noise(14, 3, 40)
@@ -298,7 +298,7 @@ class TestCrps:
         out = crps(moved, y, member_axis=1, fair=fair)
         assert_matches_oracle(out, expected, rtol=0.0, atol=1e-13)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize("n_members", [1, 5])
     def test_xskillscore(self, n_members: int) -> None:
         ensemble, truth, _ = reliable_ensemble(n_members, 60)
@@ -383,7 +383,7 @@ class TestThresholdWeightedCrps:
         out = threshold_weighted_crps(moved, y, t, member_axis=2, fair=fair)
         assert_matches_oracle(out, expected, rtol=0.0, atol=1e-13)
 
-    @pytest.mark.oracle
+    @pytest.mark.validation
     @pytest.mark.parametrize("n_members", [1, 5])
     @pytest.mark.parametrize("threshold", [-0.5, 0.0, 1.0])
     def test_scoringrules(self, n_members: int, threshold: float) -> None:
