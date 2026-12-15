@@ -51,7 +51,7 @@ Each foundation brings a rule. Breaking one runs fine on your machine and fails 
 | **xarray** (extra `xarray`) | A DataArray in, a DataArray out, for elementwise functions only | Imported only when a DataArray arrives. |
 | **`dataclasses`** | Results that hold several arrays | `frozen=True`, registered as JAX pytrees once JAX loads. |
 | **scipy, hypothesis, array-api-strict** (the `test` group) | Reference results and property tests | Never a runtime import. |
-| **MetPy, xrft, xskillscore, scikit-learn, functax[jax]** (the `oracles` group) | Reference results | Only the job "reference libraries" installs them; an oracle test skips when its package is missing. xrops is never one of them, because it imports diagnostix. |
+| **MetPy, xrft, xskillscore, scikit-learn, functax[jax]** (the `oracles` group) | Reference results | Only the weekly validation tier installs them; an oracle test skips when its package is missing. xrops is never one of them, because it imports diagnostix. |
 | **pytest + `--doctest-modules`** | The suite and every docstring `Examples:` block | An example's expected output is what the code prints; a stale example is a failing test. |
 
 ## Reuse before you write
@@ -138,10 +138,10 @@ Most rules here are tests, so CI tells you when one breaks. Read a test's docstr
 | `tests/test_import_isolation.py` | Importing every module loads neither JAX nor xarray, and no stack library but gridax, geophysix, functax, pipekit-array and pipekit-ops |
 | `tests/test_harness.py` | The checks of `pipekit_array.testing` pass on toy functions, each closed form and library in `tests/_oracles.py` agrees with an independent evaluation, and every stored xrops value is what its name says |
 | CI job "without JAX and xarray" | The base install imports and passes the tests with neither installed |
-| CI job "reference libraries" | The `oracles` group resolves, and the comparisons with it pass |
+| The validation tier (weekly, the `oracles` lane) | The `oracles` group resolves, and the comparisons with it pass |
 | `uv sync --locked` in every test job | `uv.lock` matches the pins in `pyproject.toml` |
-| `[tool.coverage.report] fail_under = 90` | Coverage of `src/diagnostix` in every coverage-enabled run (CI, `uv run poe test-cov`) |
-| `strict_markers = true` | Only the registered markers (`slow`, `integration`, `jax`, `xarray`, `oracle`) exist |
+| `[tool.coverage.report] fail_under = 90` | Coverage of `src/diagnostix` in the unit tier on CI and in `uv run poe test-cov` |
+| `strict_markers = true` | Only the registered markers (`docs`, `slow`, `integration`, `validation`, `jax`, `xarray`) exist |
 | ruff (`select = E, F, I, UP, B, SIM, RUF`), ty | Lint (the whole repo), format, types on `src/diagnostix` and `scripts` |
 
 Each function brings five tests, as `add-diagnostic` lays out, with the helpers of `tests/`:
@@ -176,8 +176,11 @@ Always run Python tools through `uv run` (never the system Python); `git`, `ls` 
 ```bash
 uv run poe                  # list every task (they live in [tool.poe.tasks] in pyproject.toml)
 uv run poe install          # uv sync --all-groups + pre-commit hooks
-uv run poe test             # every test + doctests, no coverage (fast)
-uv run poe test-cov         # the same with coverage and the 90 % gate (what CI runs)
+uv run poe test             # the unit tier: unmarked tests and doctests, no coverage
+uv run poe test-docs        # the tests that read a README, a page or a notebook
+uv run poe test-extended    # the slow and integration tests (CI runs them after the merge)
+uv run poe test-all         # every tier
+uv run poe test-cov         # every test with coverage and the 90 % gate
 uv run poe lint             # ruff check .   (entire repo)
 uv run poe format           # ruff format . && ruff check --fix .
 uv run poe typecheck        # ty check src/diagnostix scripts (what CI runs)
@@ -203,11 +206,20 @@ uv run pytest --no-cov tests/test_exceptions.py -v
 
 The markers are registered in `pyproject.toml` (`strict_markers = true`):
 
-- **Unmarked (fast):** unit tests and doctests, each well under a second.
-- **`@pytest.mark.slow`:** a test over ~1 s (a large sweep, a long fit). For a parametrised test, mark only the expensive cases (`pytest.param(..., marks=pytest.mark.slow)`).
-- **`@pytest.mark.integration`:** end-to-end workflows, optional dependencies, external tools.
+- **Unmarked (unit):** offline, deterministic, at most 5 s, doctests included. CI fails an unmarked test that takes longer when the pull request changes its file, and lists the others in the job summary, because the first test to need a compiled JAX function pays for it.
+- **`@pytest.mark.docs`:** reads a README, a docs page, a notebook or a skill card. A docs-only pull request runs only these, so CI fails an unmarked test that opens such a file.
+- **`@pytest.mark.slow`:** correct but over 5 s (a large sweep, a long fit). Make it smaller first. For a parametrised test, mark only the expensive cases (`pytest.param(..., marks=pytest.mark.slow)`).
+- **`@pytest.mark.integration`:** an end-to-end workflow, an optional dependency or an external tool, or several stack libraries together.
+- **`@pytest.mark.validation`:** compares with a reference outside the repository: published numbers, data, another implementation.
 
-CI ("Tests", `ci.yml`) runs every tier with coverage on Python 3.12 and 3.13 (`uv run pytest -v`), and again with no extra and with the `oracles` group. Select the fast tier with `uv run pytest -m "not slow and not integration"`; when the slow tiers grow, give them a CI job of their own rather than dropping them. `jax`, `xarray` and `oracle` are not tiers: they say what a test needs.
+| Event | Tiers |
+|---|---|
+| Pull request | unit and docs, by what changed |
+| Pull request with the `ci:full` label | slow and integration too |
+| Push to main, or `gh workflow run ci.yml --ref <branch>` | unit, docs, slow, integration |
+| Weekly (`full-tests.yml`) | all, on the lowest and the newest Python |
+
+Coverage of the unit tier is gated by `fail_under` in `pyproject.toml`. A failure on main files an issue labelled `ci-failure`, and the next run that passes the same tests closes it. `uv run --script .github/scripts/ci.py plan origin/main` shows what a branch would run. What differs from other repositories goes in `[tool.geostack.ci]` in `pyproject.toml`; `ci.yml` and the `ci*.py` scripts are synced from pypackage_template and are never edited here. The "Environments" workflow (`environments.yml`) runs the unit tests again without JAX and xarray, and the comparisons with the `oracles` group are the validation tier, which runs weekly. `jax` and `xarray` are not tiers: they say what a test needs.
 
 ### Tests that assert on random draws
 
@@ -220,7 +232,7 @@ diagnostix draws no random numbers; its tests do, for ensembles and property tes
 
 All of these must pass, from the repo root:
 
-1. `uv run poe test`: zero failures (doctests included).
+1. `uv run poe test` and `uv run poe test-docs`: zero failures (doctests included).
 2. `uv run --group lint ruff check .`: the **entire** repo, which includes `tests/`, `scripts/` and the code cells of `docs/notebooks/*.ipynb`. Never lint a subdirectory: `ruff check src/diagnostix/` misses errors CI catches.
 3. `uv run --group lint ruff format --check .`
 4. `uv run poe typecheck` (`ty check src/diagnostix scripts`, as CI runs it).

@@ -46,7 +46,7 @@ In `tests/test_<module>.py`, one class per function:
 - **Gradients.** `assert_grad_matches_fd`, and `assert_finite_gradient` on the valid cells when others are invalid.
 - **Precision.** float32 in gives float32 out.
 - **Mask.** A NaN under an invalid cell changes nothing; a NaN in a valid cell gives NaN.
-- Each invalid argument (`match=`), and an oracle of the `oracles` group where one exists (`pytest.importorskip`, marked `oracle`).
+- Each invalid argument (`match=`), and an oracle of the `oracles` group where one exists (`pytest.importorskip`, marked `validation`).
 
 ## 6. Verify
 
