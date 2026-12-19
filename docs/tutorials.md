@@ -321,7 +321,7 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **ELI5.** Imagine forecasting where a whirlpool will be. You draw it a little to the left of where it really turns up. A strict grader marks you wrong twice: once for the empty water where the real whirlpool was, and once for the whirlpool you drew where there was none. A lazy forecaster who drew no whirlpool at all is marked wrong only once, and scores better than you.
 
-**What it is.** The first notebook moves a predicted eddy by a fraction of its radius, then by more than its diameter, and shows that the RMSE of the displaced eddy grows to about twice that of a flat forecast with no eddy. The second scores the same predictions by their structure (the structural similarity index), by the difference of their gradients, and by the shift that best aligns them with the truth, and shows which of these see that the displaced eddy is the better forecast.
+**What it is.** The first notebook moves a predicted eddy by a fraction of its radius, then by more than its diameter, and shows that the mean square error of the displaced eddy grows to about twice that of a flat forecast with no eddy (its RMSE to about $\sqrt{2}$ times). The second scores the same predictions by their structure (the structural similarity index), by the difference of their gradients, and by the shift that best aligns them with the truth, and shows which of these see that the displaced eddy is the better forecast.
 
 **The essence.** A point-wise score charges a displaced feature twice, so it prefers a forecast with no feature; to reward a sharp forecast, score its structure and measure its displacement separately.
 
@@ -535,7 +535,7 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 - compare spread and skill with the right correction for the number of members;
 - draw a reliability diagram, a ROC curve and its area.
 
-**Symbols.** $R$ is the rank of the truth among $M$ members, from 0 to $M$. $\bar{\sigma}$ is the mean ensemble spread and $\bar{x}$ the ensemble mean. $\alpha$ is the level of a central interval.
+**Symbols.** $R$ is the rank of the truth among $M$ members, from 0 to $M$. $\bar{\sigma} = \sqrt{\langle s^2 \rangle}$ is the root mean square ensemble spread, with $s^2$ the ensemble variance of each case, and $\bar{x}$ the ensemble mean. $\alpha$ is the level of a central interval.
 
 **Key equations**
 
