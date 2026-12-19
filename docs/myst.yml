@@ -30,6 +30,8 @@ project:
     '\gvect': '\boldsymbol{#1}'
     '\gmat': '\boldsymbol{#1}'
     '\op': '\mathrm{#1}'
+  bibliography:
+    - bib/tutorials.bib
   toc:
     - file: index.md
     - title: Tutorials
