@@ -1,6 +1,6 @@
 # Code Review Agent Instructions
 
-Standing instructions for **all** agents performing code reviews on this repository. Read "Reuse before you write", "The contracts" and "What enforces them" in [`AGENTS.md`](AGENTS.md) first; this file is the checklist and the report format. Most defects worth finding are a contract broken in a way the tests cannot see (a missing metric term, a mask read the wrong way round, a spectrum that is not normalised, a constant that promotes float32, a docstring that promises what the code does not do) or a re-implementation of something the package already has, not style.
+Standing instructions for **all** agents performing code reviews on this repository. Read "Reuse before you write" in [`AGENTS.md`](AGENTS.md), "The contracts" in [`.claude/rules/code.md`](.claude/rules/code.md) and "What enforces them" in [`.claude/rules/tests.md`](.claude/rules/tests.md) first; this file is the checklist and the report format. Most defects worth finding are a contract broken in a way the tests cannot see (a missing metric term, a mask read the wrong way round, a spectrum that is not normalised, a constant that promotes float32, a docstring that promises what the code does not do) or a re-implementation of something the package already has, not style.
 
 ---
 
@@ -10,13 +10,13 @@ Use the following command to get the diff for review:
 
 ```bash
 BASE_BRANCH="$(git rev-parse --verify main >/dev/null 2>&1 && echo main || echo master)"
-git --no-pager diff --no-prefix --unified=100000 --minimal $(git merge-base --fork-point "$BASE_BRANCH")...HEAD
+git --no-pager diff --no-prefix --minimal $(git merge-base --fork-point "$BASE_BRANCH")...HEAD
 ```
 
 If that fails (e.g. detached HEAD, shallow clone), fall back to:
 
 ```bash
-git --no-pager diff --no-prefix --unified=100000 --minimal "$BASE_BRANCH"...HEAD
+git --no-pager diff --no-prefix --minimal "$BASE_BRANCH"...HEAD
 ```
 
 ### Reading the diff
@@ -65,7 +65,7 @@ Skip anything ruff, ty or the tests already enforce (formatting, import order, `
 
 ### 4. Tests
 
-- Each function has its five tests ("What enforces them" in `AGENTS.md`): a closed form or a stored reference, backends, transforms, gradients and precision; and a mask test. The edges (an empty group, an all-masked column, a constant field, the periodic seam) have their own.
+- Each function has its five tests ("What enforces them" in `.claude/rules/tests.md`): a closed form or a stored reference, backends, transforms, gradients and precision; and a mask test. The edges (an empty group, an all-masked column, a constant field, the periodic seam) have their own.
 - New code is covered (the 90 % gate is global, so a well-covered package can hide an untested module: look at the diff, not the total).
 - Randomness, if any, is seeded; a statistical assertion is bounded by the statistic's own sampling distribution, with the bound's source in a comment.
 - Tier markers right: unmarked at most 5 s, `docs` for a test that reads a README, a page or a notebook, `slow` above 5 s, `integration` for end-to-end workflows and optional dependencies, `validation` for a reference outside the repository.
