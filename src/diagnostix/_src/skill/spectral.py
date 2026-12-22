@@ -25,6 +25,7 @@ from diagnostix._src.spectra.power import (
     isotropic_spectrum,
     power_spectrum,
     power_spectrum_2d,
+    wavenumber_frequency_spectrum,
 )
 from diagnostix._src.spectra.segmented import Scaling, segmented_psd
 from diagnostix._src.spectra.taper import (
@@ -42,6 +43,7 @@ __all__ = [
     "PSDScore",
     "PSDScore2D",
     "WaveletPSDScore",
+    "WavenumberFrequencyPSDScore",
     "band_rmse",
     "psd_score",
     "psd_score_2d",
@@ -49,6 +51,7 @@ __all__ = [
     "segmented_psd_score",
     "wavelet_psd_score",
     "wavelet_resolved_scale",
+    "wavenumber_frequency_psd_score",
 ]
 
 
@@ -98,6 +101,22 @@ class WaveletPSDScore:
 
     wavenumber: Float[Any, " scale"]
     score: Float[Any, "*batch scale y x"]
+
+
+@register_record
+@dataclasses.dataclass(frozen=True, eq=False)
+class WavenumberFrequencyPSDScore:
+    """The PSD score over frequency and the size of the wavenumber.
+
+    Attributes:
+        frequency: ω, from 0 (cycles per unit time).
+        wavenumber: k, from 0 (cycles per unit length).
+        score: S(ω, k), as in `PSDScore`, with ω and k on the last two axes.
+    """
+
+    frequency: Float[Any, " w"]
+    wavenumber: Float[Any, " k"]
+    score: Float[Any, "*batch w k"]
 
 
 def psd_score(
@@ -341,6 +360,70 @@ def psd_score_2d(
     return PSDScore2D(
         wavenumber_y=truth.wavenumber_y,
         wavenumber_x=truth.wavenumber_x,
+        score=1.0 - divide_or_nan(of_error, of_truth, xp),
+    )
+
+
+def wavenumber_frequency_psd_score(
+    prediction: ArrayLike,
+    reference: ArrayLike,
+    spacing: float | Sequence[float],
+    *,
+    average: int | tuple[int, ...] | None = None,
+    window: Window = "hann",
+    detrend: Detrend = "linear",
+) -> WavenumberFrequencyPSDScore:
+    """The PSD score of maps through time, by frequency and size of wavenumber.
+
+    S(ω, k) = 1 − ⟨P(ŷ − y)⟩ / ⟨P(y)⟩, with P the
+    `wavenumber_frequency_spectrum` of the last three axes and ⟨·⟩ the mean over
+    ``average``, taken before the ratio. Where it falls to ½ are the shortest
+    wavelength and period that a map of sea surface height resolves.
+
+    Args:
+        prediction: ŷ, a real field that ends in (time, y, x), evenly spaced.
+        reference: y, broadcast against ``prediction``.
+        spacing: (Δt, Δy, Δx), or one number for all three.
+        average: The axis or axes to average over, none of those.
+        window: As in `wavenumber_frequency_spectrum`.
+        detrend: As in `wavenumber_frequency_spectrum`.
+
+    Returns:
+        The score, without the averaged axes. NaN where the reference has no
+        power, and in a ring that holds no mode.
+
+    Raises:
+        BackendError: If a field is a DataArray or of another library.
+        ValidationError: As `wavenumber_frequency_spectrum`, or if ``average``
+            names an axis that is transformed, or does not exist.
+
+    Examples:
+        >>> import numpy as np
+        >>> t, y, x = np.mgrid[:8, :16, :16]
+        >>> eddies = np.cos(2.0 * np.pi * (2 * x / 16 - t / 8))
+        >>> waves = np.cos(2.0 * np.pi * (6 * y / 16 - 3 * t / 8))
+        >>> out = wavenumber_frequency_psd_score(
+        ...     eddies, eddies + waves, 1.0, window=None, detrend=None
+        ... )
+        >>> np.round(out.score[[1, 3], [2, 6]], 12)
+        array([1., 0.])
+    """
+    xp, (p, r) = floating_inputs(prediction, reference)
+    p, r = xp.broadcast_arrays(p, r)
+    require_samples(r, 3)
+    axes = _averaged(r, average, 3)
+    error = wavenumber_frequency_spectrum(
+        p - r, spacing, window=window, detrend=detrend
+    )
+    truth = wavenumber_frequency_spectrum(r, spacing, window=window, detrend=detrend)
+    of_error, of_truth = (
+        xp.mean(spectrum.power, axis=axes) if axes else spectrum.power
+        for spectrum in (error, truth)
+    )
+    # S = 1 − ⟨P(ŷ − y)⟩ / ⟨P(y)⟩
+    return WavenumberFrequencyPSDScore(
+        frequency=truth.frequency,
+        wavenumber=truth.wavenumber,
         score=1.0 - divide_or_nan(of_error, of_truth, xp),
     )
 

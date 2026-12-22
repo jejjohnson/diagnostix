@@ -1,8 +1,10 @@
-"""Power spectra along one axis, over a plane, and over the rings of a plane."""
+"""Power spectra along one axis, over a plane, over the rings of a plane, and over
+frequency and those rings."""
 
 from __future__ import annotations
 
 import dataclasses
+import math
 from collections.abc import Sequence
 from typing import Any
 
@@ -31,9 +33,11 @@ from diagnostix._typing import ArrayLike
 __all__ = [
     "Spectrum",
     "Spectrum2D",
+    "WavenumberFrequencySpectrum",
     "isotropic_spectrum",
     "power_spectrum",
     "power_spectrum_2d",
+    "wavenumber_frequency_spectrum",
 ]
 
 
@@ -71,6 +75,25 @@ class Spectrum2D:
     wavenumber_y: Float[Any, " ky"]
     wavenumber_x: Float[Any, " kx"]
     power: Float[Any, "*batch ky kx"]
+
+
+@register_record
+@dataclasses.dataclass(frozen=True, eq=False)
+class WavenumberFrequencySpectrum:
+    """A one-sided density of variance over frequency and the size of k.
+
+    The sum of ``power`` times both steps is the variance.
+
+    Attributes:
+        frequency: ω, from 0 (cycles per unit time).
+        wavenumber: k, from 0 (cycles per unit length).
+        power: P(ω, k), the square of the field's unit per cycle per unit time
+            per cycle per unit length, with ω and k on the last two axes.
+    """
+
+    frequency: Float[Any, " w"]
+    wavenumber: Float[Any, " k"]
+    power: Float[Any, "*batch w k"]
 
 
 def power_spectrum(
@@ -245,4 +268,74 @@ def isotropic_spectrum(
     return Spectrum(
         wavenumber=constants_like(rings.wavenumber, x, xp),
         power=rings.sum(xp, density * scale),
+    )
+
+
+def wavenumber_frequency_spectrum(
+    x: ArrayLike,
+    spacing: float | Sequence[float],
+    *,
+    window: Window = "hann",
+    detrend: Detrend = "linear",
+) -> WavenumberFrequencySpectrum:
+    """The density of a movie's variance over frequency and the size of k.
+
+    P(ω, kₙ) = c (Δk_x Δk_y / Δk) ∑ P₃(ω, k) over the ring of modes with |k|
+    within Δk/2 of kₙ = n Δk, as in `isotropic_spectrum`, with
+    P₃ = (Δt Δy Δx / (Nt Ny Nx U)) |x̂|² and c = 2 but for ω = 0 and, for even
+    Nt, the Nyquist frequency, where it is 1.
+
+    A wave (k, ω) and one that runs the other way are in one bin, since a ring
+    holds every direction. ∑ P Δω Δk is the variance; summed over the
+    frequencies alone it is the isotropic spectrum of the maps, averaged over
+    time.
+
+    Args:
+        x: A real field that ends in (time, y, x), on an evenly spaced grid.
+        spacing: (Δt, Δy, Δx), or one number for all three.
+        window: ``"hann"``, the product of one along each axis; a host array of
+            (Nt, Ny, Nx) weights; or ``None``.
+        detrend: What to take away before the taper: the least-squares line
+            along each axis (``"linear"``), the mean (``"constant"``) or
+            nothing.
+
+    Returns:
+        The spectrum, with Nt//2 + 1 frequencies and the rings on the last two
+        axes. A NaN in a field makes its whole spectrum NaN.
+
+    Raises:
+        BackendError: If ``x`` is a DataArray or of another library.
+        ValidationError: As `power_spectrum`.
+
+    Examples:
+        >>> import numpy as np
+        >>> t, y, x = np.mgrid[:8, :16, :16]
+        >>> phase = 2.0 * np.pi * ((3 * y + 4 * x) / 16.0 - 2 * t / 8.0)
+        >>> out = wavenumber_frequency_spectrum(
+        ...     np.cos(phase), 1.0, window=None, detrend=None
+        ... )
+        >>> variance = out.power * (1.0 / 8.0) * (1.0 / 16.0)
+        >>> np.argwhere(variance > 1e-9).tolist(), round(float(variance[2, 5]), 12)
+        ([[2, 5]], 0.5)
+    """
+    steps = checked_spacing(spacing, 3)
+    xp, (x,) = floating_inputs(x)
+    x, mean_square = tapered(xp, x, 3, window, detrend)
+    nt, ny, nx = x.shape[-3:]
+    rings = Rings.of_grid((ny, nx), (steps[1], steps[2]))
+    # the half of k_x, and every ω and k_y
+    density = squared_magnitude(xp.fft.rfftn(x, axes=(-3, -2, -1)), xp)
+    # --- fold ω onto −ω ---
+    # |x̂(ω, k)|² = |x̂(−ω, −k)|², and a ring holds both k and −k
+    pairs = (nt - 1) // 2
+    ahead = density[..., 1 : pairs + 1, :, :]
+    behind = xp.flip(density[..., nt - pairs :, :, :], axis=-3)
+    alone = density[..., pairs + 1 : nt // 2 + 1, :, :]
+    folded = xp.concat([density[..., :1, :, :], ahead + behind, alone], axis=-3)
+    # P = (Δk_x Δk_y / Δk) ∑ P₃, with P₃ = (Δt Δy Δx / (Nt Ny Nx U)) |x̂|²
+    scale = math.prod(steps) / (nt * ny * nx * mean_square) * rings.cell / rings.step
+    return WavenumberFrequencySpectrum(
+        frequency=constants_like(np.fft.rfftfreq(nt, steps[0]), x, xp),
+        wavenumber=constants_like(rings.wavenumber, x, xp),
+        power=rings.sum(xp, folded * scale),
     )

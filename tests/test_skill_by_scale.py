@@ -38,8 +38,9 @@ from diagnostix.skill import (
     segmented_psd_score,
     wavelet_psd_score,
     wavelet_resolved_scale,
+    wavenumber_frequency_psd_score,
 )
-from diagnostix.spectra import segment_signal
+from diagnostix.spectra import segment_signal, wavenumber_frequency_spectrum
 
 
 # --- xrops at geotoolz 1572e15d ---------------------------------------------
@@ -248,6 +249,52 @@ class TestPsdScore2D:
     def test_errors(self) -> None:
         with pytest.raises(ValidationError, match="'average' must not"):
             psd_score_2d(np.ones((2, 4, 4)), np.ones((2, 4, 4)), 1.0, average=1)
+
+
+class TestWavenumberFrequencyPsdScore:
+    def test_each_wave_scores_by_its_own_amplitude(self) -> None:
+        t, y, x = np.mgrid[:12, :16, :16]
+        eddies = np.cos(2.0 * np.pi * (2 * x / 16 - t / 12))
+        waves = np.sin(2.0 * np.pi * (6 * y / 16 + 5 * t / 12))
+        options = {"window": None, "detrend": None}
+        # half the amplitude missing leaves a quarter of the power as error
+        out = wavenumber_frequency_psd_score(
+            eddies + 0.5 * waves, eddies + waves, (2.0, 5.0, 5.0), **options
+        )
+        assert out.score[1, 2] == pytest.approx(1.0, abs=1e-12)
+        assert out.score[5, 6] == pytest.approx(0.75, abs=1e-12)
+        assert out.frequency[5] == pytest.approx(5 / 24.0)
+        assert out.wavenumber[6] == pytest.approx(6 / 80.0)
+
+    def test_the_mean_over_members_is_taken_before_the_ratio(self) -> None:
+        rng = np.random.default_rng(120)
+        ref = rng.standard_normal((3, 6, 8, 8))
+        pred = ref + 0.5 * rng.standard_normal((3, 6, 8, 8))
+        out = wavenumber_frequency_psd_score(pred, ref, 1.0, average=0)
+        error = wavenumber_frequency_spectrum(pred - ref, 1.0).power.mean(axis=0)
+        truth = wavenumber_frequency_spectrum(ref, 1.0).power.mean(axis=0)
+        assert_matches_oracle(out.score, 1.0 - error / truth, rtol=1e-14)
+        # no better than nothing
+        zero = wavenumber_frequency_psd_score(0.0 * ref, ref, 1.0).score
+        assert_matches_oracle(zero, np.zeros_like(zero), rtol=0.0, atol=1e-12)
+
+    @pytest.mark.slow
+    def test_backends_and_precision(self) -> None:
+        def of(p: Any, r: Any) -> Any:
+            return wavenumber_frequency_psd_score(p, r, 1.0, average=0).score
+
+        rng = np.random.default_rng(121)
+        ref = rng.standard_normal((2, 4, 6, 6))
+        pred = ref + 0.3 * rng.standard_normal((2, 4, 6, 6))
+        assert_backends_agree(of, pred, ref, rtol32=1e-4, kinds=EAGER_KINDS)
+        assert_traces(of, pred[None], ref[None])
+        assert_refuses_dataarrays(of, pred, ref)
+        assert_grad_matches_fd(lambda p: of(p, ref), pred)
+
+    def test_errors(self) -> None:
+        ones = np.ones((2, 4, 4, 4))
+        with pytest.raises(ValidationError, match="'average' must not"):
+            wavenumber_frequency_psd_score(ones, ones, 1.0, average=1)
 
 
 class TestWaveletPsdScore:

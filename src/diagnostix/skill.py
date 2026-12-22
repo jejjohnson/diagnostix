@@ -86,6 +86,7 @@ from diagnostix._src.skill.spectral import (
     PSDScore,
     PSDScore2D,
     WaveletPSDScore,
+    WavenumberFrequencyPSDScore,
     band_rmse,
     psd_score,
     psd_score_2d,
@@ -93,6 +94,7 @@ from diagnostix._src.skill.spectral import (
     segmented_psd_score,
     wavelet_psd_score,
     wavelet_resolved_scale,
+    wavenumber_frequency_psd_score,
 )
 from diagnostix._src.skill.structural import (
     PhaseShift,
@@ -118,6 +120,7 @@ __all__ = [
     "SpreadSkill",
     "TripleCollocation",
     "WaveletPSDScore",
+    "WavenumberFrequencyPSDScore",
     "accuracy",
     "adjust_pvalues",
     "band_rmse",
@@ -181,4 +184,5 @@ __all__ = [
     "triple_collocation",
     "wavelet_psd_score",
     "wavelet_resolved_scale",
+    "wavenumber_frequency_psd_score",
 ]
