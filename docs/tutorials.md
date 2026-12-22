@@ -25,104 +25,139 @@ A chapter is one subject and a notebook is one sitting with one idea. Each chapt
 
 **Status.** *New* means the notebook has not been written. A ⚒ marks a notebook that needs code we don't have yet, and [the list at the end](#ev-build-list) says what is missing. *Where it breaks* names one way the chapter's score or diagnostic misleads, which its notebooks will show.
 
+(ev-levels-roles)=
+## Levels and roles
+
+The whole series is one sentence: **take a prediction it is easy to fool yourself about, score it on data it never saw against a baseline that is hard to beat, look for each kind of failure in turn, and check that the difference is real.** Every chapter opens one word of that sentence, and every notebook opens one word of its chapter. So each entry in the contents carries a level and a role, and a notebook also says what you call in it.
+
+**The level is how deep you have opened the method.** Level 1 runs all of it on one problem, which is what the capstones of Part IX do. Level 2 opens one piece, and level 3 opens one piece of that.
+
+**The role is the job a piece does for the entry above it**, named as a part of speech after GeoStack's [role ladder](https://github.com/jejjohnson/geostack/blob/main/plugins/geostack/skills/role-ladder/SKILL.md).
+
+| Role | It answers | Chapters | Example |
+| --- | --- | --- | --- |
+| noun | what is it about? | [1](#ev-ch1), [2](#ev-ch2), [5](#ev-ch5), [6](#ev-ch6), [10](#ev-ch10), [15](#ev-ch15) | a held-out year, a baseline, a spectrum, a heatwave |
+| adjective | what is it like, and what does that allow? | [9](#ev-ch9), [11](#ev-ch11) to [13](#ev-ch13) | calibrated, balanced, conserving |
+| verb | what is done? | [3](#ev-ch3), [4](#ev-ch4), [8](#ev-ch8), [16](#ev-ch16) to [18](#ev-ch18) | score, match, test |
+| adverb | how, and what could you swap? | [7](#ev-ch7), [14](#ev-ch14), [19](#ev-ch19) | by lead time, along the water's path, at a satellite's tracks |
+| noun phrase | what holds the answer? | [20](#ev-ch20) | a benchmark |
+| sentence | what does the whole thing do? | [21](#ev-ch21), [22](#ev-ch22) | two sea-level maps, graded properly |
+
+The adjectives are the claims you would like to make about a forecast: that its spread is calibrated, that its currents are balanced, that its heat adds up. Each of those chapters then gives you the verbs that check the claim. Part II can't make those claims for you, because a small RMSE is compatible with breaking all of them.
+
+**What you call is the main object you import, and its rung on the same ladder.** The two can differ because a role looks up at the chapter above it, whereas a rung stays with the object wherever it is used. [13.1](#ev-ch13) is an adjective (the heat budget closes), but what you call is `budget`, the function that checks it. Almost every rung here is a primitive, because a score is one call on two arrays. A name with a dot belongs to the library in front of it.
+
+| Rung | What it is | Same word as |
+| --- | --- | --- |
+| structure | what the calls act on, such as a report of tagged scores | noun |
+| primitive | one call on it | verb |
+| strategy | settings that say how to compute | adverb |
+| model | an object that holds meaning and state | noun phrase |
+| algorithm | a method over models, as one function | sentence |
+| setup | builds a structure or a model's state once, beside the ladder | none |
+
+A dash means that the notebook needs new code (⚒), or that its chapter leaves the choice of tool open. Where a notebook uses several objects, the column gives the one that carries its idea.
+
 (ev-contents)=
 ## Contents
 
+The columns on the left are the level, the status, the role and the rung of what you call: ✓ a notebook covers it today, ◐ part of it exists, ○ it is still to be written.
+
 ```text
-More than one number (53)        ★ = core path, ⚒ = needs new code
+L1    sentence                More than one number (53)        ★ = core path, ⚒ = needs new code
 
-I · Before the first score                                   paper §3.1, §3.3, §8.2
-  1  Test data that is really unseen
-     1.1 ★ A random split leaks: neighbouring days land in train and test
-     1.2 ★ Blocked splits by year and by region                               ⚒
-     1.3   Climatologies and normalisers fitted on training years only
-  2  Baselines worth beating                                 paper §7 intro
-     2.1 ★ Persistence, climatology and damped persistence
-     2.2 ★ Skill scores against a baseline
-     2.3   A strong baseline: optimal interpolation
+                              I · Before the first score                                   paper §3.1, §3.3, §8.2
+L2    noun                      1  Test data that is really unseen
+L3  ○ adjective                    1.1 ★ A random split leaks: neighbouring days land in train and test
+L3  ○ verb                         1.2 ★ Blocked splits by year and by region                               ⚒
+L3  ○ noun         primitive       1.3   Climatologies and normalisers fitted on training years only
+L2    noun                      2  Baselines worth beating                                 paper §7 intro
+L3  ○ noun         primitive       2.1 ★ Persistence, climatology and damped persistence
+L3  ○ verb         primitive       2.2 ★ Skill scores against a baseline
+L3  ○ noun                         2.3   A strong baseline: optimal interpolation
 
-II · Point by point                                          paper §7.2
-  3  Point-wise scores done right
-     3.1 ★ RMSE, MAE, bias and correlation with area weights and a land mask
-     3.2   Normalised scores, R² and what a variance ratio hides
-  4  The double penalty
-     4.1 ★ A displaced eddy scores worse than no eddy at all
-     4.2   Scores that see structure: SSIM, gradient difference, phase shift
+                              II · Point by point                                          paper §7.2
+L2    verb                      3  Point-wise scores done right
+L3  ○ verb         primitive       3.1 ★ RMSE, MAE, bias and correlation with area weights and a land mask
+L3  ○ verb         primitive       3.2   Normalised scores, R² and what a variance ratio hides
+L2    verb                      4  The double penalty
+L3  ○ verb         primitive       4.1 ★ A displaced eddy scores worse than no eddy at all
+L3  ○ verb         primitive       4.2   Scores that see structure: SSIM, gradient difference, phase shift
 
-III · Scale by scale                                         paper §7.1, §7.2
-  5  Spectra
-     5.1 ★ Power spectra in 1-D and isotropic 2-D: windows and detrending
-     5.2   Welch segments, confidence and the spectral slope
-     5.3   Cross-spectra and coherence between forecast and truth
-  6  Resolved scale
-     6.1 ★ PSD score and the effective resolution of an SSH map
-     6.2   Along-track PSD score against altimetry
-     6.3   Wavelet PSD score: where in the map the resolution drops
-  7  Errors by region, band and lead time
-     7.1 ★ Scores by region: open ocean, shelf and boundary current
-     7.2   Band-limited RMSE: which scales carry the error
-     7.3 ★ Skill by lead time and the predictive horizon
+                              III · Scale by scale                                         paper §7.1, §7.2
+L2    noun                      5  Spectra
+L3  ○ noun         primitive       5.1 ★ Power spectra in 1-D and isotropic 2-D: windows and detrending
+L3  ○ verb         primitive       5.2   Welch segments, confidence and the spectral slope
+L3  ○ verb         primitive       5.3   Cross-spectra and coherence between forecast and truth
+L2    noun                      6  Resolved scale
+L3  ○ noun         primitive       6.1 ★ PSD score and the effective resolution of an SSH map
+L3  ○ adverb                       6.2   Along-track PSD score against altimetry
+L3  ○ noun         primitive       6.3   Wavelet PSD score: where in the map the resolution drops
+L2    adverb                    7  Errors by region, band and lead time
+L3  ○ adverb       primitive       7.1 ★ Scores by region: open ocean, shelf and boundary current
+L3  ○ adverb       primitive       7.2   Band-limited RMSE: which scales carry the error
+L3  ○ adverb       strategy        7.3 ★ Skill by lead time and the predictive horizon
 
-IV · Probabilistic forecasts                                 paper §7.2, §4.2
-  8  Proper scores
-     8.1 ★ CRPS for ensembles and Gaussians, and why RMSE rewards the blurred mean
-     8.2   The energy score for whole fields
-     8.3   Threshold-weighted CRPS and Brier scores for the tails
-  9  Calibration
-     9.1 ★ Rank histograms and rank uniformity
-     9.2 ★ Spread against skill, and coverage
-     9.3   Reliability diagrams and ROC curves for exceedances
-  10 Seeds and ensembles
-     10.1 ★ How far a score moves between training seeds
-     10.2   A deep ensemble scored as a forecast
+                              IV · Probabilistic forecasts                                 paper §7.2, §4.2
+L2    verb                      8  Proper scores
+L3  ○ verb         primitive       8.1 ★ CRPS for ensembles and Gaussians, and why RMSE rewards the blurred mean
+L3  ○ verb         primitive       8.2   The energy score for whole fields
+L3  ○ verb         primitive       8.3   Threshold-weighted CRPS and Brier scores for the tails
+L2    adjective                 9  Calibration
+L3  ○ verb         primitive       9.1 ★ Rank histograms and rank uniformity
+L3  ○ verb         primitive       9.2 ★ Spread against skill, and coverage
+L3  ○ verb         primitive       9.3   Reliability diagrams and ROC curves for exceedances
+L2    noun                      10 Seeds and ensembles
+L3  ○ noun         primitive       10.1 ★ How far a score moves between training seeds
+L3  ○ noun phrase  primitive       10.2   A deep ensemble scored as a forecast
 
-V · Physics                                                  paper §7.3, §7.4
-  11 Gradients at a controlled resolution
-     11.1 ★ Vorticity, divergence and strain of a predicted field
-     11.2 ★ Geostrophic imbalance and the QG balance residual
-     11.3   Filter first: the same checks after coarse-graining
-  12 Density and stratification
-     12.1 ★ Density inversions with TEOS-10
-     12.2   Buoyancy frequency and mixed-layer depth as checks
-  13 Budgets and drift
-     13.1 ★ Control-volume budgets of heat and volume, with boundary fluxes
-     13.2   Drift of energy and potential vorticity over a long rollout
-  14 Lagrangian checks
-     14.1 ★ Virtual drifters in predicted currents: separation and trajectory skill
-     14.2   Absolute and pair dispersion
-     14.3   FTLE ridges and connectivity between regions
+                              V · Physics                                                  paper §7.3, §7.4
+L2    adjective                 11 Gradients at a controlled resolution
+L3  ○ noun         primitive       11.1 ★ Vorticity, divergence and strain of a predicted field
+L3  ○ adjective    primitive       11.2 ★ Geostrophic imbalance and the QG balance residual
+L3  ○ verb         primitive       11.3   Filter first: the same checks after coarse-graining
+L2    adjective                 12 Density and stratification
+L3  ○ adjective    primitive       12.1 ★ Density inversions with TEOS-10
+L3  ○ noun         primitive       12.2   Buoyancy frequency and mixed-layer depth as checks
+L2    adjective                 13 Budgets and drift
+L3  ○ adjective    primitive       13.1 ★ Control-volume budgets of heat and volume, with boundary fluxes
+L3  ○ adjective    primitive       13.2   Drift of energy and potential vorticity over a long rollout
+L2    adverb                    14 Lagrangian checks
+L3  ○ adverb       primitive       14.1 ★ Virtual drifters in predicted currents: separation and trajectory skill
+L3  ○ noun         primitive       14.2   Absolute and pair dispersion
+L3  ○ noun         primitive       14.3   FTLE ridges and connectivity between regions
 
-VI · Events                                                  paper §7.5
-  15 Defining an event
-     15.1 ★ Marine heatwaves: a percentile climatology and a minimum duration ⚒
-     15.2   Eddies: Okubo–Weiss cores labelled as objects
-  16 Detection scores
-     16.1 ★ The contingency table: POD, FAR, CSI, ETS and frequency bias
-     16.2   Why accuracy lies for rare events, and the scores that don't
-  17 Object properties
-     17.1 ★ Matching objects by intersection over union
-     17.2   Centroid, intensity, duration and onset errors                    ⚒
+                              VI · Events                                                  paper §7.5
+L2    noun                      15 Defining an event
+L3  ○ noun                         15.1 ★ Marine heatwaves: a percentile climatology and a minimum duration ⚒
+L3  ○ noun         primitive       15.2   Eddies: Okubo–Weiss cores labelled as objects
+L2    verb                      16 Detection scores
+L3  ○ verb         setup           16.1 ★ The contingency table: POD, FAR, CSI, ETS and frequency bias
+L3  ○ verb         primitive       16.2   Why accuracy lies for rare events, and the scores that don't
+L2    verb                      17 Object properties
+L3  ○ verb         primitive       17.1 ★ Matching objects by intersection over union
+L3  ○ verb                         17.2   Centroid, intensity, duration and onset errors                    ⚒
 
-VII · Is the difference real?                                paper §4.2, §8.3
-  18 Significance
-     18.1 ★ Effective sample size under autocorrelation
-     18.2 ★ Diebold–Mariano and sign tests between two models
-     18.3   Many regions, many tests: adjusting p-values
-  19 Scoring against observations                            paper §8.4
-     19.1 ★ The observation operator: a gridded forecast at along-track and Argo points
-     19.2   Triple collocation: the error of each source without a truth
+                              VII · Is the difference real?                                paper §4.2, §8.3
+L2    verb                      18 Significance
+L3  ○ noun         primitive       18.1 ★ Effective sample size under autocorrelation
+L3  ○ verb         primitive       18.2 ★ Diebold–Mariano and sign tests between two models
+L3  ○ verb         primitive       18.3   Many regions, many tests: adjusting p-values
+L2    adverb                    19 Scoring against observations                            paper §8.4
+L3  ○ adverb       primitive       19.1 ★ The observation operator: a gridded forecast at along-track and Argo points
+L3  ○ adverb       primitive       19.2   Triple collocation: the error of each source without a truth
 
-VIII · Benchmarks                                            paper §8
-  20 A benchmark is a protocol
-     20.1 ★ Task, references and scorers on pipekit-evaluate's ladder
-     20.2   Reports with provenance: content hash, diff and rank
-     20.3   Metric hacking: optimise one score and watch the others
+                              VIII · Benchmarks                                            paper §8
+L2    noun phrase               20 A benchmark is a protocol
+L3  ○ noun phrase  model           20.1 ★ Task, references and scorers on pipekit-evaluate's ladder
+L3  ○ noun         structure       20.2   Reports with provenance: content hash, diff and rank
+L3  ○ verb                         20.3   Metric hacking: optimise one score and watch the others
 
-IX · Capstones
-  21 Score an SSH map, OceanBench-style
-     21.1 ★ OI against a neural field: point-wise, spectral and physical
-  22 Score an emulator
-     22.1 ★ A QG emulator over a long rollout: horizon, spectra, budgets and eddies
+                              IX · Capstones
+L1    sentence                  21 Score an SSH map, OceanBench-style
+L1  ○ sentence     primitive       21.1 ★ OI against a neural field: point-wise, spectral and physical
+L1    sentence                  22 Score an emulator
+L1  ○ sentence     primitive       22.1 ★ A QG emulator over a long rollout: horizon, spectra, budgets and eddies
 ```
 
 (ev-systems)=
@@ -200,6 +235,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 (ev-ch1)=
 ### 1 · Test data that is really unseen
 
+**Level 2 · noun.** The test data, kept out of reach.
+
 **ELI5.** Suppose you want to know whether a student can predict tomorrow's sea temperature. If you test them on days picked at random from the same summer they studied, they can cheat without meaning to: the day before and the day after each test day were in their notes, and the sea barely changes overnight. A fair test keeps whole summers, or whole stretches of coast, out of their notes. Even the "usual temperature for this day" they compare against must be worked out from the notes alone.
 
 **What it is.** The first notebook splits a daily temperature record at random, trains a small forecast on one part and tests on the other, then repeats with whole years held out, and shows that the random split gives a far better score that does not survive the honest one. The second builds blocked splits by year and by region, with a gap between training and test as long as the autocorrelation of the data. The third computes the climatology, the anomalies and the normalising statistics from the training years only, and shows what changes when the test years leak into them.
@@ -226,14 +263,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** A blocked split can still leak through anything computed before the split: a climatology, a normalisation, a set of EOFs or a pretrained network fitted on all the years carries the test years into training, and the score looks honest while it is not. The opposite failure is a test block with nothing in it that matters, such as no El Niño year or no heatwave, so the split is clean and the score says nothing about the cases people care about.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 1.1 ★ | A random split leaks | sea surface temperature forecasts | autocorrelation, leakage between neighbouring days | new |
-| 1.2 ★ | Split by year and by region | sea surface temperature forecasts | blocked splits, a gap as long as the memory | new ⚒ |
-| 1.3 | Statistics from the training years only | sea surface temperature forecasts | climatology, anomalies, normalisers fitted on $\mathcal{T}_{\text{train}}$ | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1.1 ★ | A random split leaks | adjective | — | sea surface temperature forecasts | autocorrelation, leakage between neighbouring days | new |
+| 1.2 ★ | Split by year and by region | verb | — | sea surface temperature forecasts | blocked splits, a gap as long as the memory | new ⚒ |
+| 1.3 | Statistics from the training years only | noun | `climatology` (primitive) | sea surface temperature forecasts | climatology, anomalies, normalisers fitted on $\mathcal{T}_{\text{train}}$ | new |
 
 (ev-ch2)=
 ### 2 · Baselines worth beating
+
+**Level 2 · noun.** The baseline, which should be hard to beat.
 
 **ELI5.** A new forecast that beats a coin toss has proved nothing. The real test is whether it beats the simple tricks people already use: "tomorrow will be like today", "tomorrow will be like the usual for this date", or a blend of the two that slowly forgets today. A careful map maker also has a trusted method of their own. A new method has to beat the best of these, and by more than luck.
 
@@ -261,11 +300,11 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Persistence is unbeatable at short leads and climatology at long ones, so a skill score against only one of them flatters a forecast at the other end. Against climatology a forecast looks skilful at one day ahead when it is merely copying today; against persistence it looks skilful at a month ahead when it has merely learned the seasons. Report skill against damped persistence, or against both, lead by lead.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 2.1 ★ | Forecasts that need no training | sea surface temperature forecasts | persistence, climatology, damped persistence | new |
-| 2.2 ★ | Skill against a baseline | sea surface temperature forecasts | $S = 1 - \mathrm{MSE} / \mathrm{MSE}_{\text{ref}}$, choosing the reference | new |
-| 2.3 | A strong baseline for a map | sea surface height maps | optimal interpolation of altimeter tracks | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2.1 ★ | Forecasts that need no training | noun | `climatology` (primitive) | sea surface temperature forecasts | persistence, climatology, damped persistence | new |
+| 2.2 ★ | Skill against a baseline | verb | `rmse_skill` (primitive) | sea surface temperature forecasts | $S = 1 - \mathrm{MSE} / \mathrm{MSE}_{\text{ref}}$, choosing the reference | new |
+| 2.3 | A strong baseline for a map | noun | — | sea surface height maps | optimal interpolation of altimeter tracks | new |
 
 (ev-part-2)=
 ## Part II · Point by point
@@ -284,6 +323,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch3)=
 ### 3 · Point-wise scores done right
+
+**Level 2 · verb.** Score cell by cell.
 
 **ELI5.** To grade a map of sea temperature, you can check each square against the truth and average the mistakes. But squares near the pole are much smaller than squares at the equator, and squares on land should not count at all. And one number hides why the map is wrong: it might be too warm everywhere, too flat, or simply wrong in its pattern.
 
@@ -311,13 +352,15 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** A forecast that hedges, by predicting a field with less variance than the truth, lowers the amplitude and pattern terms of its error together, so it can win on RMSE, $R^2$ and the normalised scores while getting every eddy's strength wrong. Correlation has the opposite blind spot: it ignores bias and amplitude, so a map that is right in pattern and twice too strong scores perfectly. Report the bias and the ratio $\sigma_{\hat{x}} / \sigma_x$ beside any of them.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 3.1 ★ | Weight by area, mask the land | sea surface temperature forecasts | area weights, masks, RMSE, MAE, bias, correlation | new |
-| 3.2 | What one number hides | sea surface temperature forecasts | bias, amplitude and pattern, $R^2$, normalised scores | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3.1 ★ | Weight by area, mask the land | verb | `rmse` (primitive) | sea surface temperature forecasts | area weights, masks, RMSE, MAE, bias, correlation | new |
+| 3.2 | What one number hides | verb | `r2_score` (primitive) | sea surface temperature forecasts | bias, amplitude and pattern, $R^2$, normalised scores | new |
 
 (ev-ch4)=
 ### 4 · The double penalty
+
+**Level 2 · verb.** Score a feature that is sharp but displaced.
 
 **ELI5.** Imagine forecasting where a whirlpool will be. You draw it a little to the left of where it really turns up. A strict grader marks you wrong twice: once for the empty water where the real whirlpool was, and once for the whirlpool you drew where there was none. A lazy forecaster who drew no whirlpool at all is marked wrong only once, and scores better than you.
 
@@ -345,10 +388,10 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** SSIM and the phase shift fix the double penalty for one feature, but not for a field with many. With several eddies, one shift cannot align them all, and SSIM over windows smaller than the displacement still sees two wrong windows. A forecast can also be in the right place and wrong in strength, which SSIM blurs into its contrast term. Pair a structural score with the object scores of [chapter 17](#ev-ch17) when the features matter one by one.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 4.1 ★ | A displaced eddy scores worse than none | ocean eddies | the double penalty, RMSE of a shifted feature | new |
-| 4.2 | Scores that see structure | ocean eddies | SSIM, gradient difference, phase shift | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4.1 ★ | A displaced eddy scores worse than none | verb | `rmse` (primitive) | ocean eddies | the double penalty, RMSE of a shifted feature | new |
+| 4.2 | Scores that see structure | verb | `gradient_difference` (primitive) | ocean eddies | SSIM, gradient difference, phase shift | new |
 
 (ev-part-3)=
 ## Part III · Scale by scale
@@ -367,6 +410,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch5)=
 ### 5 · Spectra
+
+**Level 2 · noun.** The error, spread over scales.
 
 **ELI5.** A sea-level map is a mix of very wide swells and very small swirls, like a song is a mix of low and high notes. A spectrum is a chart of how loud each note is. If a forecast sounds right in the bass but has lost the treble, its spectrum shows it at once, even if its average error looks fine.
 
@@ -394,14 +439,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** A field that is not periodic, such as a regional map cut out of the ocean, jumps at its edges, and without a window or detrending that jump leaks power into every wavenumber and flattens the high end of the spectrum. A forecast can then seem to have the right slope while it has none of the small scales. The coherence has its own trap: from a single segment it is exactly 1 at every wavenumber, so it means something only after averaging over many segments.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 5.1 ★ | How loud is each scale | ocean eddies | 1-D and isotropic 2-D spectra, windows, detrending | new |
-| 5.2 | Error bars and slopes | ocean eddies | Welch segments, spectral slope | new |
-| 5.3 | Do they vary together | sea surface height maps | cross-spectrum, coherence | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5.1 ★ | How loud is each scale | noun | `isotropic_spectrum` (primitive) | ocean eddies | 1-D and isotropic 2-D spectra, windows, detrending | new |
+| 5.2 | Error bars and slopes | verb | `segmented_psd` (primitive) | ocean eddies | Welch segments, spectral slope | new |
+| 5.3 | Do they vary together | verb | `coherence` (primitive) | sea surface height maps | cross-spectrum, coherence | new |
 
 (ev-ch6)=
 ### 6 · Resolved scale
+
+**Level 2 · noun.** The smallest feature a map gets right.
 
 **ELI5.** A sea-level map made from satellite tracks always loses the smallest swirls. The useful question is how small a swirl the map still gets right. You can answer it by checking, size by size, how much of the truth's wobble the map's errors amount to, and finding the size where the errors become as big as the signal.
 
@@ -429,14 +476,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Comparing the spectrum of a map with the truth's is easy to game: add small-scale noise and the map's own spectrum looks right while none of its small features are. The PSD score is built on the spectrum of the error, so noise lowers it instead, but only as long as the reference is independent; scored against tracks that went into the map, it measures how well the map fits its own data and its resolution looks finer than it is.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 6.1 ★ | How small a swirl the map gets right | sea surface height maps | PSD score, effective resolution | new |
-| 6.2 | Against the tracks | sea surface height maps | along-track PSD score, held-out tracks | new |
-| 6.3 | Where the resolution drops | sea surface height maps | wavelet PSD score, a map of $\lambda_r$ | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6.1 ★ | How small a swirl the map gets right | noun | `psd_score` (primitive) | sea surface height maps | PSD score, effective resolution | new |
+| 6.2 | Against the tracks | adverb | — | sea surface height maps | along-track PSD score, held-out tracks | new |
+| 6.3 | Where the resolution drops | noun | `wavelet_resolved_scale` (primitive) | sea surface height maps | wavelet PSD score, a map of $\lambda_r$ | new |
 
 (ev-ch7)=
 ### 7 · Errors by region, band and lead time
+
+**Level 2 · adverb.** By region, by band and by lead time.
 
 **ELI5.** A school report with one grade for "everything" helps nobody. You want a grade per subject. A forecast is the same: it might be excellent in the open sea and poor along the coast, good at large swirls and poor at small ones, good for tomorrow and useless for next week. Splitting the grade shows where to improve, and how far ahead the forecast can be trusted.
 
@@ -464,11 +513,11 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Regions chosen after looking at the errors find whatever they were drawn around, and small regions have few independent cells, so their scores swing from one test period to the next; choose the regions from the physics before scoring, and give each one its uncertainty ([chapter 18](#ev-ch18)). The horizon has a trap too: a forecast evaluated at each lead on fewer and fewer cases (because the record ends) looks noisier at long leads for reasons that have nothing to do with its skill.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 7.1 ★ | Open ocean, shelf, boundary current | sea surface temperature forecasts | regional masks, regional scores | new |
-| 7.2 | Which scales carry the error | sea surface height maps | band-limited RMSE | new |
-| 7.3 ★ | How far ahead to trust it | sea surface temperature forecasts | skill by lead time, the predictive horizon | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 7.1 ★ | Open ocean, shelf, boundary current | adverb | `rmse` (primitive) | sea surface temperature forecasts | regional masks, regional scores | new |
+| 7.2 | Which scales carry the error | adverb | `band_rmse` (primitive) | sea surface height maps | band-limited RMSE | new |
+| 7.3 ★ | How far ahead to trust it | adverb | `xrops.metrics.SkillByLeadTime` (strategy) | sea surface temperature forecasts | skill by lead time, the predictive horizon | new |
 
 (ev-part-4)=
 ## Part IV · Probabilistic forecasts
@@ -487,6 +536,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch8)=
 ### 8 · Proper scores
+
+**Level 2 · verb.** Score a whole forecast distribution.
 
 **ELI5.** A weather forecaster who says "70 % chance of rain" should be graded on whether they were right to say 70 %. A good grading rule is one where the forecaster gets their best grade by saying what they truly believe, never by sounding more sure or less sure than they are. If you grade only their single best guess, the forecaster who blurs everything into a cautious average wins.
 
@@ -514,14 +565,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** The CRPS of a small ensemble is biased: with few members the spread term is underestimated, so a forecast with too few members is penalised for it and a comparison across ensemble sizes is unfair unless the fair version is used. The CRPS also averages over the whole distribution and is dominated by the common values, so a forecast with a good body and a useless tail scores well; that is why chapter 8 ends on weighted scores, and why a weighted score must state its threshold.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 8.1 ★ | Score the whole forecast | ensemble temperature forecasts | CRPS of an ensemble and a Gaussian, why the blurred mean wins under RMSE | new |
-| 8.2 | Whole fields at once | ensemble temperature forecasts | the energy score, spatial structure of members | new |
-| 8.3 | The warm tail | ensemble temperature forecasts | threshold-weighted CRPS, Brier scores | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 8.1 ★ | Score the whole forecast | verb | `crps` (primitive) | ensemble temperature forecasts | CRPS of an ensemble and a Gaussian, why the blurred mean wins under RMSE | new |
+| 8.2 | Whole fields at once | verb | `energy_score` (primitive) | ensemble temperature forecasts | the energy score, spatial structure of members | new |
+| 8.3 | The warm tail | verb | `threshold_weighted_crps` (primitive) | ensemble temperature forecasts | threshold-weighted CRPS, Brier scores | new |
 
 (ev-ch9)=
 ### 9 · Calibration
+
+**Level 2 · adjective.** Calibrated: what a forecast says comes true as often as it says.
 
 **ELI5.** A forecaster who says "70 % chance" should be right about seven times in ten when they say it. If it rains only half the time, they are overconfident; if it rains every time, they are too timid. You can check this by keeping a tally. For a whole bundle of forecasts, you check where the truth falls among them: it should land in the middle as often as at the edges.
 
@@ -549,14 +602,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** A flat rank histogram is necessary, not sufficient: an ensemble that is too wide in one region and too narrow in another adds up to a flat histogram over the whole domain. The same happens across seasons. Check calibration within the regions and seasons of [chapter 7](#ev-ch7), and remember that the observation error belongs in the ensemble before the truth is ranked among it.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 9.1 ★ | Where the truth falls | ensemble temperature forecasts | rank histograms, uniformity | new |
-| 9.2 ★ | Spread against error | ensemble temperature forecasts | spread–skill, coverage | new |
-| 9.3 | Probabilities that come true | ensemble temperature forecasts | reliability diagrams, ROC | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 9.1 ★ | Where the truth falls | verb | `rank_histogram` (primitive) | ensemble temperature forecasts | rank histograms, uniformity | new |
+| 9.2 ★ | Spread against error | verb | `spread_skill` (primitive) | ensemble temperature forecasts | spread–skill, coverage | new |
+| 9.3 | Probabilities that come true | verb | `reliability` (primitive) | ensemble temperature forecasts | reliability diagrams, ROC | new |
 
 (ev-ch10)=
 ### 10 · Seeds and ensembles
+
+**Level 2 · noun.** The seeds, and the noise they put under every comparison.
 
 **ELI5.** Train the same network twice with nothing changed but the roll of the dice at the start, and you get two slightly different networks with slightly different scores. If a new idea improves the score by less than that, it may be luck. The good news is that the collection of networks is itself a forecast with a spread, and often a better one than any single network.
 
@@ -584,10 +639,10 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Seeds change only the initialisation and the order of the batches, so their spread measures that part of the uncertainty and nothing else; two seeds trained on the same leaky split agree with each other and are wrong together. A seed ensemble is often underdispersive for the same reason, and its rank histogram ([chapter 9](#ev-ch9)) shows the U.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 10.1 ★ | How far a score moves between seeds | sea surface temperature forecasts | seed-to-seed spread, judging a change of hyperparameter | new |
-| 10.2 | A deep ensemble as a forecast | ensemble temperature forecasts | the seed ensemble, its CRPS and calibration | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10.1 ★ | How far a score moves between seeds | noun | `sign_test` (primitive) | sea surface temperature forecasts | seed-to-seed spread, judging a change of hyperparameter | new |
+| 10.2 | A deep ensemble as a forecast | noun phrase | `crps` (primitive) | ensemble temperature forecasts | the seed ensemble, its CRPS and calibration | new |
 
 (ev-part-5)=
 ## Part V · Physics
@@ -607,6 +662,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch11)=
 ### 11 · Gradients at a controlled resolution
+
+**Level 2 · adjective.** Balanced, at a scale where the slope can be trusted.
 
 **ELI5.** A map of sea level can look smooth to the eye and still be full of tiny wiggles. The currents come from the slope of the sea surface, and the spin of the water from the slope of the currents, so every wiggle gets bigger each time you take a slope. A forecast with an error too small to see in the sea level can have spins and currents that make no sense. So you check the slopes, but only after smoothing both maps the same way.
 
@@ -634,14 +691,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Filtering decides the answer: filter too little and every learned field looks unbalanced because of noise at the grid scale; filter too much and the imbalance of a field that really breaks geostrophy is smoothed away with it. Geostrophy itself fails near the equator, where $f$ goes to zero, and in strong curved flow, so an imbalance there is physics, not error. Report the filter width with every balance score, and compare against the imbalance of the truth at the same width.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 11.1 ★ | The spin of a predicted current | ocean eddies | vorticity, divergence, strain, Okubo–Weiss, noise under differentiation | new |
-| 11.2 ★ | Is it balanced | ocean eddies | geostrophic imbalance, QG balance residual | new |
-| 11.3 | Filter first | ocean eddies | a common filter width, which imbalances are real | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 11.1 ★ | The spin of a predicted current | noun | `shear_vorticity` (primitive) | ocean eddies | vorticity, divergence, strain, Okubo–Weiss, noise under differentiation | new |
+| 11.2 ★ | Is it balanced | adjective | `geostrophic_imbalance` (primitive) | ocean eddies | geostrophic imbalance, QG balance residual | new |
+| 11.3 | Filter first | verb | `functax.filter.gaussian_filter` (primitive) | ocean eddies | a common filter width, which imbalances are real | new |
 
 (ev-ch12)=
 ### 12 · Density and stratification
+
+**Level 2 · adjective.** Stably stratified, with light water on top.
 
 **ELI5.** Cold, salty water is heavy and sinks below warm, fresh water. In the real ocean the heavy water is almost always underneath. A forecast of temperature and salinity that puts heavy water on top of light water has predicted something that cannot last: the column would turn over at once. So checking which way up the water is catches forecasts that look close but are physically impossible.
 
@@ -669,13 +728,15 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Inversions are not always errors: the real ocean has small ones in convecting mixed layers, and measured profiles have them from sensor noise, so the inversion fraction of the truth has to be the reference, not zero. The mixed-layer depth is a threshold crossing, so it jumps between levels when the profile is nearly uniform; a forecast can be off by a whole level for a density error far smaller than the threshold.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 12.1 ★ | Which way up is the water | ocean profiles | TEOS-10 density, density inversions | new |
-| 12.2 | Stratification and the mixed layer | ocean profiles | $N^2$, mixed-layer depth | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 12.1 ★ | Which way up is the water | adjective | `density_inversion_fraction` (primitive) | ocean profiles | TEOS-10 density, density inversions | new |
+| 12.2 | Stratification and the mixed layer | noun | `mixed_layer_depth` (primitive) | ocean profiles | $N^2$, mixed-layer depth | new |
 
 (ev-ch13)=
 ### 13 · Budgets and drift
+
+**Level 2 · adjective.** Conserving: what goes in is what comes out.
 
 **ELI5.** A bath fills from the tap and empties down the drain. If the water level rises faster than the tap can explain, something is wrong. The sea has the same bookkeeping for heat and water: what comes in at the edges and the surface must equal what builds up inside. A learned model that gets each day roughly right can still leak a little heat every day, and after a year of running on its own that little leak is a big error.
 
@@ -703,13 +764,15 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** A budget computed with different discrete operators from those of the model does not close even for the model itself: the residual of the truth is not zero, and it can be larger than the emulator's. Compute the budget of the reference with the same operators and compare residuals, not each against zero. Saved output brings a second trap: snapshots spaced far apart turn the tendency into a coarse difference, and the residual then measures the sampling, not the model.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 13.1 ★ | Does the heat add up | wind-driven gyre | control volumes, boundary fluxes, the residual of each cell | new |
-| 13.2 | A leak over a long run | ocean eddies | energy drift, PV drift along trajectories | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 13.1 ★ | Does the heat add up | adjective | `budget` (primitive) | wind-driven gyre | control volumes, boundary fluxes, the residual of each cell | new |
+| 13.2 | A leak over a long run | adjective | `pv_drift` (primitive) | ocean eddies | energy drift, PV drift along trajectories | new |
 
 (ev-ch14)=
 ### 14 · Lagrangian checks
+
+**Level 2 · adverb.** By following the water.
 
 **ELI5.** Drop a rubber duck in the sea and follow it. Two maps of the currents can look almost the same, yet ducks dropped in each end up in very different places after a week, because small differences in the currents add up along the way. Following ducks tells you whether a forecast moves the water, and whatever is in it, to the right places.
 
@@ -737,11 +800,11 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Separation grows exponentially in a chaotic flow whatever the model, so after a few days every trajectory is far from the truth and the separation score only measures time; score trajectories over a horizon shorter than the Lyapunov time, and use dispersion and connectivity, which are statistics, beyond it. Surface drifters also feel wind and waves that a model's currents do not contain, so even a perfect current scores imperfectly against real drifters.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 14.1 ★ | Follow the water | surface drifters | virtual drifters, separation, trajectory skill | new |
-| 14.2 | How fast a patch spreads | surface drifters | absolute and pair dispersion | new |
-| 14.3 | Barriers and pathways | ocean eddies | FTLE ridges, connectivity between regions | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 14.1 ★ | Follow the water | adverb | `trajectory_skill` (primitive) | surface drifters | virtual drifters, separation, trajectory skill | new |
+| 14.2 | How fast a patch spreads | noun | `pair_dispersion` (primitive) | surface drifters | absolute and pair dispersion | new |
+| 14.3 | Barriers and pathways | noun | `tracerax.analysis.ftle` (primitive) | ocean eddies | FTLE ridges, connectivity between regions | new |
 
 (ev-part-6)=
 ## Part VI · Events
@@ -760,6 +823,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch15)=
 ### 15 · Defining an event
+
+**Level 2 · noun.** An event, as a rule applied to a field.
 
 **ELI5.** Before you can grade a heatwave forecast, you need a rule for what counts as a heatwave. "Very warm" is not enough. A good rule says warmer than nine in ten days at that time of year, for at least five days in a row. You apply exactly the same rule to the forecast and to what really happened, and only then compare.
 
@@ -787,13 +852,15 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** The thresholds decide the events. Compute the percentile on all years and the test years leak into the definition ([chapter 1](#ev-ch1)); compute it with a trend left in and the late years are one long heatwave. A forecast that is a little too cold everywhere misses events that it forecast in shape, because it never crosses the threshold, so its detection scores blame it for a bias that a separate bias correction would fix.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 15.1 ★ | What counts as a heatwave | marine heatwaves | percentile climatology, minimum duration, merged gaps | new ⚒ |
-| 15.2 | Eddies as objects | ocean eddies | Okubo–Weiss cores, connected components, region properties | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 15.1 ★ | What counts as a heatwave | noun | — | marine heatwaves | percentile climatology, minimum duration, merged gaps | new ⚒ |
+| 15.2 | Eddies as objects | noun | `xrops.ocn.okubo_weiss` (primitive) | ocean eddies | Okubo–Weiss cores, connected components, region properties | new |
 
 (ev-ch16)=
 ### 16 · Detection scores
+
+**Level 2 · verb.** Count hits, misses and false alarms.
 
 **ELI5.** For each day, the forecast either said "heatwave" or not, and there either was one or not. That gives four boxes: caught it, false alarm, missed it, and correctly quiet. Most days are quiet, so a forecaster who always says "no heatwave" is right almost every day and is still useless. Good scores ignore the easy quiet days.
 
@@ -821,13 +888,15 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Every one of these scores can be raised by forecasting the event more often: POD rises with more forecasts, and CSI rewards a forecast biased towards the event when events are rare. Report the frequency bias next to any of them, and compare forecasts at the same bias. Counted day by day, a heatwave forecast one day late loses two days at its ends; the table does not know that the event was caught, which is why [chapter 17](#ev-ch17) matches events instead.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 16.1 ★ | Four boxes | marine heatwaves | contingency table, POD, FAR, CSI, ETS, frequency bias | new |
-| 16.2 | Why accuracy lies for rare events | marine heatwaves | Heidke, Peirce, odds ratio | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16.1 ★ | Four boxes | verb | `contingency_table` (setup) | marine heatwaves | contingency table, POD, FAR, CSI, ETS, frequency bias | new |
+| 16.2 | Why accuracy lies for rare events | verb | `heidke_skill_score` (primitive) | marine heatwaves | Heidke, Peirce, odds ratio | new |
 
 (ev-ch17)=
 ### 17 · Object properties
+
+**Level 2 · verb.** Match the events, then score each property.
 
 **ELI5.** Catching a heatwave is not the whole story. Was it as hot as the real one? Did it start on the right day and last as long? Was the warm patch in the right place and the right size? To answer, you first pair each forecast heatwave with the real one it stands for, then compare them, property by property.
 
@@ -855,10 +924,10 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Matching decides everything after it. With a high overlap threshold a slightly displaced eddy counts as one miss and one false alarm, the double penalty again; with a low one, a large predicted blob matches several small true eddies at once. Property errors exist only for matched pairs, so a forecast that matches few events can show excellent property errors on the easy ones it caught; report them beside the share matched.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 17.1 ★ | Pair them up | ocean eddies | matching by IoU, matched, missed and invented objects | new |
-| 17.2 | Right place, right strength, right time | marine heatwaves | centroid, intensity, onset and duration errors | new ⚒ |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17.1 ★ | Pair them up | verb | `xrops.metrics.match_instances` (primitive) | ocean eddies | matching by IoU, matched, missed and invented objects | new |
+| 17.2 | Right place, right strength, right time | verb | — | marine heatwaves | centroid, intensity, onset and duration errors | new ⚒ |
 
 (ev-part-7)=
 ## Part VII · Is the difference real?
@@ -877,6 +946,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch18)=
 ### 18 · Significance
+
+**Level 2 · verb.** Test whether a difference is real.
 
 **ELI5.** Two forecasters are compared over a hundred days and one wins by a little. Is she better, or lucky? If the hundred days were really ten heatwaves of ten days each, there were only about ten separate chances to differ, not a hundred. And if you compare them in fifty regions, one region will show a big difference by luck alone.
 
@@ -904,14 +975,16 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** The AR(1) correction underestimates the memory of a series with long, slow variations, such as a record that spans El Niño and La Niña, so the test is still overconfident. And the Diebold–Mariano test asks whether the expected losses differ, under the loss chosen; two forecasts can differ significantly in RMSE and not at all in CRPS, so the loss is part of the claim.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 18.1 ★ | How many separate chances | sea surface temperature forecasts | autocorrelation, effective sample size | new |
-| 18.2 ★ | Better, or lucky? | sea surface temperature forecasts | Diebold–Mariano, sign test as a random walk | new |
-| 18.3 | Many regions, many tests | sea surface temperature forecasts | false discovery rate, adjusted p-values | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 18.1 ★ | How many separate chances | noun | `effective_sample_size` (primitive) | sea surface temperature forecasts | autocorrelation, effective sample size | new |
+| 18.2 ★ | Better, or lucky? | verb | `diebold_mariano` (primitive) | sea surface temperature forecasts | Diebold–Mariano, sign test as a random walk | new |
+| 18.3 | Many regions, many tests | verb | `adjust_pvalues` (primitive) | sea surface temperature forecasts | false discovery rate, adjusted p-values | new |
 
 (ev-ch19)=
 ### 19 · Scoring against observations
+
+**Level 2 · adverb.** Against observations, read where they were taken.
 
 **ELI5.** Grading a forecast against a computer model of the sea only tells you how much it agrees with that model, which has its own mistakes. The real sea is only known where someone measured it: along a satellite's path, at a float, at a buoy. So you check the forecast at exactly those places and times. And if three different instruments measure the same thing, you can even work out how wrong each one is without knowing the true answer.
 
@@ -939,10 +1012,10 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** An observation is a point and a forecast cell is an area, so the observation sees small scales the forecast cannot represent, and their mismatch is counted as forecast error; the score against observations has a floor that no forecast can beat. Triple collocation assumes the three errors are independent, and a model that assimilated the buoy, or a scatterometer calibrated against the model, breaks that and makes both look better than they are.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 19.1 ★ | Read the forecast where it was measured | sea surface height maps | the observation operator, along-track and Argo collocation, held-out data | new |
-| 19.2 | Three sources, no truth | wind speed from three sources | triple collocation, error variance without a reference | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 19.1 ★ | Read the forecast where it was measured | adverb | `xrops.ocn.calculate_ssh_alongtrack` (primitive) | sea surface height maps | the observation operator, along-track and Argo collocation, held-out data | new |
+| 19.2 | Three sources, no truth | adverb | `triple_collocation` (primitive) | wind speed from three sources | triple collocation, error variance without a reference | new |
 
 (ev-part-8)=
 ## Part VIII · Benchmarks
@@ -961,6 +1034,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch20)=
 ### 20 · A benchmark is a protocol
+
+**Level 2 · noun phrase.** The benchmark: data, splits, scores and a record, all fixed.
 
 **ELI5.** A race is fair only if everyone runs the same course, starts at the same line and is timed the same way. A benchmark is that for models: the same data, the same test, the same scores, written down so anyone can rerun it. And if the prize goes to the fastest runner over one short stretch only, runners will train for that stretch and nothing else.
 
@@ -988,11 +1063,11 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** A benchmark whose test set is public is tuned to over many submissions, and its scores drift up without any method improving on new data; only a blind test set stops that. A content hash proves which data was scored, not that the data was independent of the method: a pretrained network that saw the test years gets an honestly hashed report of a score it should not have.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 20.1 ★ | Task, references and scorers | sea surface height maps | pipekit-evaluate's ladder, tagged scorers | new |
-| 20.2 | Reports you can trace | sea surface height maps | content hash, diff, rank | new |
-| 20.3 | Optimise one score, watch the rest | sea surface height maps | metric hacking, a set of scores that covers every lens | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20.1 ★ | Task, references and scorers | noun phrase | `pipekit_evaluate.Benchmark` (model) | sea surface height maps | pipekit-evaluate's ladder, tagged scorers | new |
+| 20.2 | Reports you can trace | noun | `pipekit_evaluate.EvaluationReport` (structure) | sea surface height maps | content hash, diff, rank | new |
+| 20.3 | Optimise one score, watch the rest | verb | — | sea surface height maps | metric hacking, a set of scores that covers every lens | new |
 
 (ev-part-9)=
 ## Part IX · Capstones
@@ -1010,6 +1085,8 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 (ev-ch21)=
 ### 21 · Score an SSH map, OceanBench-style
+
+**Level 1 · sentence.** Two sea-level maps, graded properly.
 
 **ELI5.** Two people drew a map of the sea surface from the same satellite tracks: one with the trusted method, one with a neural network. Now grade them properly. Check the average error, how small a swirl each gets right, whether the currents they imply are balanced, and whether the swirls are in the right places. Then say plainly which is better at what.
 
@@ -1037,12 +1114,14 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** In a simulated ocean the truth is known everywhere, so the scores against the model are exact; against real altimetry the held-out tracks are the only truth, and they are noisy and miss the smallest scales. A method can win in the simulation and lose on real data because the simulation had no instrument noise, no errors in the tidal and atmospheric corrections, and no unresolved small scales.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 21.1 ★ | Two maps, graded properly | sea surface height maps | RMSE score, effective resolution, balance, eddies, significance | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 21.1 ★ | Two maps, graded properly | sentence | `diebold_mariano` (primitive) | sea surface height maps | RMSE score, effective resolution, balance, eddies, significance | new |
 
 (ev-ch22)=
 ### 22 · Score an emulator
+
+**Level 1 · sentence.** An emulator, graded over a season on its own.
 
 **ELI5.** A learned model of the ocean that is quick to run is useful only if it keeps behaving like an ocean when it runs on its own for months. Its first few days may look perfect, and then its swirls slowly fade, or its heat slowly leaks away, or its eddies stop moving. You grade it over the whole run, on the things a real ocean must keep doing.
 
@@ -1070,9 +1149,9 @@ $\mathcal{F}$ is the Fourier transform, $\nabla$ the gradient, $H(\cdot)$ the st
 
 **Where it breaks.** Past the horizon the emulator and the model are two independent realisations of the same flow, so point-wise scores reach a plateau set by the variance of the flow and say nothing more; from there on only statistics (spectra, drift, eddy census, dispersion) compare them. An emulator whose energy is damped can look stable and skilful for a long time, because a quiet ocean is easy to forecast and hard to fault point by point.
 
-| # | Tutorial | Runs on | Key concepts | Status |
-| --- | --- | --- | --- | --- |
-| 22.1 ★ | A season on its own | ocean eddies | horizon, spectra over time, energy and PV drift, eddies, dispersion | new |
+| # | Tutorial | Role | You call | Runs on | Key concepts | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 22.1 ★ | A season on its own | sentence | `pv_drift` (primitive) | ocean eddies | horizon, spectra over time, energy and PV drift, eddies, dispersion | new |
 
 ## What this page leaves out
 
