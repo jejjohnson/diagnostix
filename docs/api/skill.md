@@ -136,7 +136,7 @@ by_band = band_rmse(maps, truth, 10e3, bands)
 
 The resolved wavelength is interpolated in log k, and is `NaN` where the score never falls to the level. The squares of `band_rmse` over bands that cover every wavenumber add up to the mean square error; it filters a periodic box with `functax.filter.band_pass` and tapers nothing.
 
-The same ratio has three more spectra under it, so each PSD score of xrops is one call:
+The same ratio has four more spectra under it, so each PSD score of xrops is one call:
 
 ```python
 from diagnostix.skill import (
@@ -145,11 +145,14 @@ from diagnostix.skill import (
     segmented_psd_score,
     wavelet_psd_score,
     wavelet_resolved_scale,
+    wavenumber_frequency_psd_score,
 )
 from diagnostix.spectra import segment_signal
 
 # a section (lat, time, lon): the wavenumber–frequency score, averaged over lat
 plane = psd_score_2d(section, truth_section, (dt, dx), average=0)
+# daily maps (time, y, x) against the truth, by frequency and size of wavenumber
+movie = wavenumber_frequency_psd_score(maps, truth_maps, (dt, dy, dx))
 # where in a map, and at which scale: a wavelet spectrum about each point
 local = wavelet_psd_score(ssh, truth, 10e3, scales=[40e3, 80e3, 160e3, 320e3])
 wavelength_map = wavelet_resolved_scale(local)  # m, NaN where no scale is trusted
@@ -159,6 +162,7 @@ wavelength = resolved_scale(track)  # km
 ```
 
 - **`psd_score_2d`** is the two-sided score of `power_spectrum_2d` over the last two axes. The space–time summary of the data challenges keeps the quadrant where both wavenumbers are positive; the contour where it crosses a level (`resolved_scale_2d` in xrops) needs a contour finder and stays with xrops.
+- **`wavenumber_frequency_psd_score`** is the one of an SSH mapping scorecard: rings of (k_y, k_x), so it does not depend on the direction of an eddy's drift. The grid is in metres; longitude and latitude go onto a local plane first.
 - **`wavelet_psd_score`** is NaN where a point is not trusted at a scale: inside the spectrum's cone by default (`LocalSpectrum.inside_cone`), or the mask given as `trusted`. `wavelet_resolved_scale` crosses the score from the largest trusted scale down, and has no crossing where the largest is already below the level.
 - **`segmented_psd_score`** leaves a window out of both spectra where either series has a gap. For the score of each window, as xrops keeps them to average by region, give the windows of `segment_signal` as rows.
 

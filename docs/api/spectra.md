@@ -5,7 +5,12 @@ How the variance of a field is spread over scales.
 Every spectrum is a density in cycles per unit length, normalised so that its sum times the wavenumber step is the variance. Wavenumbers are not multiplied by 2π.
 
 ```python
-from diagnostix.spectra import isotropic_spectrum, power_spectrum, power_spectrum_2d
+from diagnostix.spectra import (
+    isotropic_spectrum,
+    power_spectrum,
+    power_spectrum_2d,
+    wavenumber_frequency_spectrum,
+)
 
 # x: (…, T), one sample every 3600 s; frequencies in hertz
 series = power_spectrum(x, 3600.0)
@@ -13,6 +18,8 @@ series = power_spectrum(x, 3600.0)
 rings = isotropic_spectrum(ssh, (2e3, 3e3))
 # a section in (time, x): the wavenumber–frequency spectrum
 section = power_spectrum_2d(hovmoller, (86400.0, 25e3))
+# daily maps (…, T, Ny, Nx): by frequency and by rings, one-sided in both
+movie = wavenumber_frequency_spectrum(maps, (86400.0, 2e3, 3e3))
 ```
 
 The spectrum of a figure is also that of a loss: it runs on JAX, under `jit` and `grad`, with the spacing, the taper and the rings static.

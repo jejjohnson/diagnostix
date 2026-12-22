@@ -31,6 +31,7 @@ from diagnostix import BackendError, ValidationError
 from diagnostix.spectra import (
     Spectrum,
     Spectrum2D,
+    WavenumberFrequencySpectrum,
     coherence,
     cross_spectrum,
     enstrophy_flux,
@@ -49,6 +50,7 @@ from diagnostix.spectra import (
     wavelet_power_2d,
     wavelet_significance,
     wavelet_transform,
+    wavenumber_frequency_spectrum,
 )
 
 
@@ -401,6 +403,98 @@ class TestIsotropicSpectrum:
         x = noise(25, 6, 6)
         x[2, 2] = np.nan
         assert np.isnan(isotropic_spectrum(x, 1.0).power).all()
+
+
+class TestWavenumberFrequencySpectrum:
+    def test_a_wave_is_in_the_bin_of_its_period_and_its_length(self) -> None:
+        t, y, x = np.mgrid[:10, :16, :16]
+        # both ways in time, along each axis, and a steady one
+        for f, j, i in ((2, 3, 4), (-2, 3, 4), (4, -4, 3), (3, 5, 0), (0, 0, 7)):
+            phase = 2.0 * np.pi * ((j * y + i * x) / 16.0 - f * t / 10.0)
+            out = wavenumber_frequency_spectrum(
+                np.cos(phase), (86400.0, 2e3, 2e3), window=None, detrend=None
+            )
+            variance = out.power * step_of(out.wavenumber) * step_of(out.frequency)
+            expected = np.zeros(variance.shape)
+            expected[abs(f), round(np.hypot(i, j))] = 0.5
+            assert_matches_oracle(variance, expected, rtol=0.0, atol=1e-12)
+        assert out.frequency[-1] == pytest.approx(0.5 / 86400.0)
+        assert out.wavenumber[8] == pytest.approx(0.5 / 2e3)
+
+    @pytest.mark.parametrize("window", WINDOWS)
+    @pytest.mark.parametrize(
+        ("shape", "spacing"),
+        [
+            ((8, 9, 12), (0.5, 2.0, 0.7)),
+            ((7, 12, 5), (3.0, 1.0, 1.0)),
+            ((2, 4, 4), 1.0),
+        ],
+    )
+    def test_against_the_full_transform(
+        self, shape: Any, spacing: Any, window: str | None
+    ) -> None:
+        # every mode of fftn by itself, put in its bins by a loop's histogram
+        x = noise(30, *shape)
+        steps = np.broadcast_to(spacing, (3,))
+        taper = 1.0
+        if window:
+            w = [signal.get_window("hann", n) for n in shape]
+            taper = np.einsum("i,j,k->ijk", *w)
+        power = np.abs(np.fft.fftn((x - x.mean()) * taper)) ** 2
+        power /= x.size**2 * np.mean(np.square(taper))
+        f, ky, kx = np.meshgrid(
+            *(np.fft.fftfreq(n, d) for n, d in zip(shape, steps, strict=True)),
+            indexing="ij",
+        )
+        step = min(1.0 / (shape[1] * steps[1]), 1.0 / (shape[2] * steps[2]))
+        rings = np.rint(np.hypot(ky, kx) / step).astype(int)
+        times = np.rint(np.abs(f) * shape[0] * steps[0]).astype(int)
+        expected = np.zeros((shape[0] // 2 + 1, rings.max() + 1))
+        np.add.at(expected, (times, rings), power)
+        out = wavenumber_frequency_spectrum(
+            x, spacing, window=window, detrend="constant"
+        )
+        variance = out.power * step / (shape[0] * steps[0])
+        assert_matches_oracle(variance, expected, rtol=0.0, atol=1e-14)
+
+    def test_over_the_frequencies_it_is_the_isotropic_spectrum(self) -> None:
+        x = noise(31, 2, 9, 8, 10)
+        options = {"window": None, "detrend": None}
+        out = wavenumber_frequency_spectrum(x, (0.5, 2.0, 1.0), **options)
+        rings = isotropic_spectrum(x, (2.0, 1.0), **options)
+        assert out.power.shape[:2] == (2, 5)
+        marginal = out.power.sum(axis=-2) * step_of(out.frequency)
+        assert_matches_oracle(marginal, rings.power.mean(axis=1), rtol=1e-12)
+        assert_matches_oracle(out.wavenumber, rings.wavenumber, rtol=0.0)
+
+    @pytest.mark.slow
+    def test_backends_and_precision(self) -> None:
+        def of(x: Any) -> Any:
+            out = wavenumber_frequency_spectrum(x, (0.5, 0.75, 1.0))
+            return out.frequency, out.wavenumber, 1.0 + out.power
+
+        x = noise(32, 2, 5, 6, 7)
+        # dask has no FFT of a chunked axis
+        assert_backends_agree(of, x, kinds=EAGER_KINDS)
+        assert_traces(of, noise(33, 1, 5, 6, 7), rtol=1e-11)
+        assert_refuses_dataarrays(of, x)
+        assert_grad_matches_fd(lambda x: of(x)[2], x[0])
+
+    @needs_jax
+    def test_the_record_is_a_pytree(self) -> None:
+        import jax
+
+        out = wavenumber_frequency_spectrum(noise(34, 4, 4, 4), 1.0)
+        leaves, tree = jax.tree.flatten(out)
+        assert len(leaves) == 3
+        again = jax.tree.unflatten(tree, leaves)
+        assert isinstance(again, WavenumberFrequencySpectrum)
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValidationError, match="3 axes"):
+            wavenumber_frequency_spectrum(noise(0, 8, 8), 1.0)
+        with pytest.raises(ValidationError, match="spacing"):
+            wavenumber_frequency_spectrum(noise(0, 4, 4, 4), (1.0, 1.0))
 
 
 SEGMENTS = {

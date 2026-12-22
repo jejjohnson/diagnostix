@@ -19,9 +19,11 @@ from diagnostix._src.spectra.flux import (
 from diagnostix._src.spectra.power import (
     Spectrum,
     Spectrum2D,
+    WavenumberFrequencySpectrum,
     isotropic_spectrum,
     power_spectrum,
     power_spectrum_2d,
+    wavenumber_frequency_spectrum,
 )
 from diagnostix._src.spectra.rotary import RotarySpectrum, rotary_spectrum
 from diagnostix._src.spectra.segmented import (
@@ -49,6 +51,7 @@ __all__ = [
     "Spectrum",
     "Spectrum2D",
     "WaveletTransform",
+    "WavenumberFrequencySpectrum",
     "coherence",
     "cross_spectrum",
     "enstrophy_flux",
@@ -67,4 +70,5 @@ __all__ = [
     "wavelet_power_2d",
     "wavelet_significance",
     "wavelet_transform",
+    "wavenumber_frequency_spectrum",
 ]
