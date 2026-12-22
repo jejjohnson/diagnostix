@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.14](https://github.com/jejjohnson/diagnostix/compare/v0.0.13...v0.0.14) (2026-12-22)
+
+
+### Features
+
+* **spectra,skill:** add the wavenumber-frequency spectrum of maps through time and its PSD score ([#126](https://github.com/jejjohnson/diagnostix/issues/126)) ([2e63e1f](https://github.com/jejjohnson/diagnostix/commit/2e63e1f326497f86077a764febf6ea3fd522350d))
+
 ## [0.0.13](https://github.com/jejjohnson/diagnostix/compare/v0.0.12...v0.0.13) (2026-12-05)
 
 
