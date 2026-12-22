@@ -1,6 +1,6 @@
 ---
 name: reuse-reviewer
-description: Read-only reviewer that checks a diff for re-implemented functionality — new helpers, constants, stencils, cell areas, strain or geostrophic formulas, grouped sums, exceptions or array dispatch that duplicate a public name in docs/api/capabilities.md, a shared private helper listed in AGENTS.md, or a function gridax or geophysix already names. Use proactively on any change that adds functions, classes or modules, before committing or during code review.
+description: Read-only reviewer that checks a diff for re-implemented functionality — new helpers, constants, stencils, cell areas, strain or geostrophic formulas, grouped sums, exceptions or array dispatch that duplicate a public name in docs/api/capabilities.md, a shared private helper listed in .claude/rules/code.md, or a function gridax or geophysix already names. Use proactively on any change that adds functions, classes or modules, before committing or during code review.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -15,7 +15,7 @@ The diff (`git diff <base>...HEAD`, default base `main`) or the files / commit r
 1. List every function, class, method and module the diff **adds**, with file:line, and say in a few words what it computes (the formula or the behaviour, not the name).
 2. For each, search for an existing equivalent:
    - `docs/api/capabilities.md` — every public name, grouped by the module that defines it (and the `UPSTREAM` libraries, if `scripts/capabilities.py` lists any);
-   - the private helpers in the "Reuse before you write" table of `AGENTS.md`;
+   - the private helpers in the "Reuse before you write" table of `.claude/rules/code.md`;
    - a grep of `src/` for the key operation (`6371`, `9.8`, `7.292`, `cos(lat`, `np.gradient`, `roll(`, `bincount`, `segment_sum`, `nanmean`, `isinstance(x, np.ndarray)`, the error-message text).
 3. Also flag, wherever they appear in the diff:
    - a hand-written Earth radius, g, rotation rate or gas constant → `geophysix.earth`, `geophysix.constants.STANDARD`;

@@ -5,11 +5,11 @@ description: Add a diagnostic to a public module of the package — whether grid
 
 # Add a diagnostic
 
-Read "1. Public functions" and "The public API" under "The contracts" in `AGENTS.md` first; this is the step-by-step.
+Read "1. Public functions" and "The public API" under "The contracts" in `.claude/rules/code.md` first; this is the step-by-step.
 
 ## 1. Make sure it does not exist yet
 
-- Search `docs/api/capabilities.md` for the quantity and its synonyms, and the "Reuse before you write" table in `AGENTS.md`.
+- Search `docs/api/capabilities.md` for the quantity and its synonyms, and the "Reuse before you write" table in `.claude/rules/code.md`.
 - Does gridax name it (curl, divergence, kinetic energy, strain, Okubo–Weiss, geostrophic velocity, shallow-water potential vorticity)? Then it stays gridax's, on every grid: a missing grid is a gridax issue, not a function here.
 - Is it a fact at a point (density, θ, wind speed, Coriolis)? Then it is geophysix's.
 - A one-line combination of existing names needs no new function: show it in the docs.
