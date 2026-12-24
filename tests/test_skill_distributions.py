@@ -19,7 +19,13 @@ from pipekit_array.testing import (
 
 from diagnostix import ValidationError
 from diagnostix._src.special import erf
-from diagnostix.skill import crps, crps_gaussian, crps_quadrature
+from diagnostix.skill import (
+    coverage_gaussian,
+    crps,
+    crps_gaussian,
+    crps_quadrature,
+    pit_gaussian,
+)
 
 
 def xskillscore() -> tuple[ModuleType, ModuleType]:
@@ -109,6 +115,111 @@ class TestCrpsGaussian:
     @needs_jax
     def test_gradient_at_no_spread(self) -> None:
         assert_finite_gradient(lambda s: crps_gaussian(0.0, s, 1.0), np.zeros(3))
+
+
+class TestPitGaussian:
+    def test_scipy(self) -> None:
+        special = pytest.importorskip("scipy.special")
+        rng = np.random.default_rng(3)
+        mu, y = rng.standard_normal((2, 200)) * 3.0
+        sigma = 0.1 + 2.0 * rng.random(200)
+        out = pit_gaussian(mu, sigma, y)
+        assert_matches_oracle(out, special.ndtr((y - mu) / sigma), rtol=0.0, atol=1e-15)
+
+    def test_uniform_for_an_honest_forecast(self) -> None:
+        stats = pytest.importorskip("scipy.stats")
+        rng = np.random.default_rng(4)
+        mu = rng.standard_normal(5_000)
+        sigma = 0.1 + rng.random(5_000)
+        y = mu + sigma * rng.standard_normal(5_000)
+        # a p-value floor: a right function fails one seed in a thousand
+        assert stats.kstest(pit_gaussian(mu, sigma, y), "uniform").pvalue > 1e-3
+        assert stats.kstest(pit_gaussian(mu, 0.5 * sigma, y), "uniform").pvalue < 1e-9
+
+    def test_no_spread_a_negative_one_and_nan(self) -> None:
+        mu = [1.0, 1.0, 1.0, 1.0, 1.0, np.nan]
+        sigma = [0.0, 0.0, 0.0, -1.0, np.nan, 0.0]
+        out = pit_gaussian(mu, sigma, [0.0, 1.0, 2.0, 1.0, 1.0, 1.0])
+        assert_matches_oracle(out, [0.0, 0.5, 1.0, np.nan, np.nan, np.nan], rtol=0.0)
+
+    @pytest.mark.slow
+    def test_backends_and_precision(self) -> None:
+        rng = np.random.default_rng(5)
+        mu, y = rng.standard_normal((2, 2, 8))
+        sigma = 0.5 + rng.random((2, 8))
+        # p is rounded as 1 is, however small it is
+        assert_backends_agree(pit_gaussian, mu, sigma, y, labelled=True, atol32=1e-6)
+        assert_traces(pit_gaussian, mu[None], sigma[None], y[None])
+        assert_grad_matches_fd(lambda v: pit_gaussian(v, sigma, y), mu)
+        assert_grad_matches_fd(lambda v: pit_gaussian(mu, v, y), sigma)
+
+    @needs_jax
+    def test_gradient_at_no_spread_and_in_the_tails(self) -> None:
+        assert_finite_gradient(lambda s: pit_gaussian(0.0, s, 1.0), np.zeros(3))
+        far = np.asarray([-60.0, 60.0])
+        assert_finite_gradient(lambda v: pit_gaussian(0.0, 1.0, v), far)
+
+
+class TestCoverageGaussian:
+    @pytest.mark.parametrize("level", [0.5, 0.9, 0.99])
+    def test_an_honest_forecast_and_one_with_half_the_spread(
+        self, level: float
+    ) -> None:
+        stats = pytest.importorskip("scipy.stats")
+        rng = np.random.default_rng(6)
+        n = 20_000
+        mu = rng.standard_normal(n)
+        sigma = 0.1 + rng.random(n)
+        y = mu + sigma * rng.standard_normal(n)
+        z = stats.norm.ppf(0.5 * (1.0 + level))
+        # with σ/2 the interval is ±z σ/2, 0.589 at a level of 0.9
+        for factor in (1.0, 0.5):
+            expected = 2.0 * stats.norm.cdf(factor * z) - 1.0
+            out = float(coverage_gaussian(mu, factor * sigma, y, level=level))
+            # four standard errors of a binomial share
+            error = np.sqrt(expected * (1.0 - expected) / n)
+            assert abs(out - expected) < 4.0 * error
+            hand = np.mean(np.abs(y - mu) <= z * factor * sigma)
+            assert out == pytest.approx(hand, abs=1e-15)
+
+    def test_no_spread(self) -> None:
+        out = coverage_gaussian(1.0, 0.0, [1.0, 1.0, 2.0, 0.0])
+        assert float(out) == 0.5
+
+    def test_weights_valid_and_axis(self) -> None:
+        y = np.asarray([[0.0, 5.0, np.nan], [5.0, 0.0, 0.0]])
+        w = np.asarray([3.0, 1.0, 2.0])
+        valid = np.isfinite(y)
+        out = coverage_gaussian(0.0, 1.0, y, weights=w, valid=valid, axis=-1)
+        assert_matches_oracle(out, [3.0 / 4.0, 3.0 / 6.0], rtol=1e-15)
+        out = coverage_gaussian(0.0, 1.0, y, axis=-1)
+        assert_matches_oracle(out, [np.nan, 2.0 / 3.0], rtol=1e-15)
+
+    def test_backends(self) -> None:
+        rng = np.random.default_rng(7)
+        mu, y = rng.standard_normal((2, 3, 8))
+        sigma = 0.5 + rng.random((3, 8))
+        w = rng.random(8)
+
+        def of(mu: Any, sigma: Any, y: Any, w: Any) -> Any:
+            return coverage_gaussian(mu, sigma, y, level=0.6, weights=w, axis=-1)
+
+        assert_backends_agree(of, mu, sigma, y, w)
+        assert_refuses_dataarrays(of, mu, sigma, y, w)
+        assert_traces(of, mu[None], sigma[None], y[None], w[None])
+
+    @needs_jax
+    def test_gradient_with_an_invalid_case(self) -> None:
+        y = np.asarray([0.0, np.nan, 2.0])
+        valid = np.isfinite(y)
+        assert_finite_gradient(
+            lambda mu: coverage_gaussian(mu, 1.0, y, valid=valid), np.zeros(3)
+        )
+
+    @pytest.mark.parametrize("level", [0.0, 1.1, np.nan])
+    def test_bad_level(self, level: float) -> None:
+        with pytest.raises(ValidationError, match="level"):
+            coverage_gaussian(0.0, 1.0, 0.0, level=level)
 
 
 class TestCrpsQuadrature:
