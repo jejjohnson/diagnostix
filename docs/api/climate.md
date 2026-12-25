@@ -52,7 +52,7 @@ predicted = events(forecast, runs(forecast > threshold), mean, day)
 errors = event_errors(predicted, observed)
 ```
 
-The intensity is measured from the mean climatology, not from the threshold. An event that touches an end of the record is `censored`: its onset or its end is not known. `runs` takes any state, so `runs(rain < 1.0, min_length=10, max_gap=0)` labels dry spells.
+The intensity is measured from the mean climatology, not from the threshold. A day that is NaN is not above the threshold, so a short gap of them is bridged and the mean and the peak become NaN; pass `valid=~np.isnan(sst)` to `runs` to end the event there instead. An event that touches an end of the record is `censored`: its onset or its end is not known. `runs` takes any state, so `runs(rain < 1.0, min_length=10, max_gap=0)` labels dry spells.
 
 ::: diagnostix.climate
     options:

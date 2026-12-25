@@ -232,7 +232,8 @@ def event_errors(
 
     Args:
         forecast: The events of the forecast, from `events`.
-        reference: The events of the reference, of the same series.
+        reference: The events of the reference, of the same series; repeat it for
+            each member of an ensemble.
         min_overlap: The fewest shared samples of a match, at least 1.
 
     Returns:
@@ -241,7 +242,8 @@ def event_errors(
 
     Raises:
         BackendError: If the two are of different libraries.
-        ValidationError: If ``min_overlap`` is less than 1.
+        ValidationError: If ``min_overlap`` is less than 1, or the two are not of as
+            many series.
 
     Examples:
         >>> import numpy as np
@@ -261,9 +263,15 @@ def event_errors(
     xp, (first, last, start, stop) = floating_inputs(
         forecast.onset, forecast.end, reference.onset, reference.end
     )
+    if first.shape[:-1] != start.shape[:-1]:
+        msg = (
+            "'forecast' and 'reference' must have the events of the same series, got "
+            f"shapes {tuple(first.shape)} and {tuple(start.shape)}"
+        )
+        raise ValidationError(msg)
     if 0 in (first.shape[-1], start.shape[-1]):
         missed = xp.full_like(start, xp.nan)
-        none = xp.astype(xp.full_like(start, -1), xp.int64)
+        none = xp.astype(xp.full_like(start, -1), xp.int32)
         return EventErrors(missed, missed, missed, missed, none)
     # shared samples, (..., K of the forecast, K of the reference)
     shared = xp.minimum(last[..., :, None], stop[..., None, :])

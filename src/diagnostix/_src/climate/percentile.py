@@ -81,6 +81,8 @@ def percentile_climatology(
     if not 0.0 <= q <= 1.0:
         msg = f"'q' must be in 0 to 1, got {q}"
         raise ValidationError(msg)
+    # a NumPy scalar would make float32 samples float64
+    q = float(q)
     if half_window < 0:
         msg = f"'half_window' must be at least 0, got {half_window}"
         raise ValidationError(msg)
@@ -141,13 +143,13 @@ def _quantile(
     # the samples that do not count sort last
     known = counted & ~xp.isnan(values)
     ordered = xp.sort(xp.where(known, values, xp.full_like(values, xp.inf)), axis=-1)
-    number = xp.sum(xp.astype(known, xp.int64), axis=-1, keepdims=True)
+    number = xp.sum(xp.astype(known, xp.int32), axis=-1, keepdims=True)
     rank = table_like(np.arange(near.shape[-1]), x, xp)
     ordered = xp.where(rank < number, ordered, xp.zeros_like(ordered))
     # h = q (n − 1), between the samples ⌊h⌋ and ⌊h⌋ + 1
     last = xp.where(number > 0, number - 1, xp.zeros_like(number))
     position = q * xp.astype(last, x.dtype)
-    lower = xp.astype(xp.floor(position), xp.int64)
+    lower = xp.astype(xp.floor(position), xp.int32)
     upper = xp.minimum(lower + 1, last)
     below = xp.take_along_axis(ordered, lower, axis=-1)
     above = xp.take_along_axis(ordered, upper, axis=-1)

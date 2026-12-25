@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import numpy as np
@@ -34,6 +35,7 @@ from diagnostix.climate import (
 
 
 NAN = np.nan
+EVENT_FIELDS = [f.name for f in dataclasses.fields(Events)]
 
 
 def window_quantile(
@@ -89,6 +91,7 @@ class TestPercentileClimatology:
         x = rng.normal(size=(3, slot.size))
         out = percentile_climatology(x, slot, q=q, half_window=half, n_slots=90)
         expected = np.stack([window_quantile(row, slot, q, half, 90) for row in x])
+        # one interpolation in float64: rounding only
         assert_matches_oracle(out.mean, expected, rtol=1e-12, atol=1e-14)
         assert (out.count == 6).all()
 
@@ -103,6 +106,7 @@ class TestPercentileClimatology:
             seen, slot, q=0.9, half_window=2, n_slots=30, valid=valid
         )
         expected = np.stack([window_quantile(row, slot, 0.9, 2, 30) for row in seen])
+        # one interpolation in float64: rounding only
         assert_matches_oracle(out.mean, expected, rtol=1e-12, atol=1e-14)
         assert np.isnan(out.mean[:, 24]).all()
         count = climatology(seen, slot, n_slots=30, valid=valid).count
@@ -131,6 +135,14 @@ class TestPercentileClimatology:
         out = percentile_climatology(x, slot, half_window=1, n_slots=12)
         assert np.flatnonzero(np.isnan(out.mean)).tolist() == [2, 3, 4]
 
+    def test_float32_stays_float32(self) -> None:
+        x = np.arange(24, dtype=np.float32)
+        slot = np.tile(np.arange(1, 13), 2)
+        out = percentile_climatology(
+            x, slot, q=np.float64(0.9), half_window=1, n_slots=12
+        )
+        assert out.mean.dtype == np.float32
+
     def test_samples_on_the_first_axis_and_smoothing(self) -> None:
         slot = np.tile(np.arange(1, 13), 5)
         x = np.random.default_rng(3).normal(size=(60, 4))
@@ -150,6 +162,7 @@ class TestPercentileClimatology:
             )
             return out.mean, out.count
 
+        # float32 rounding of values of order 1 to 10
         assert_backends_agree(fn, x, valid, kinds=EAGER_KINDS, atol32=1e-6)
         assert_refuses_dataarrays(fn, x, valid)
 
@@ -314,6 +327,7 @@ class TestEvents:
             out = events(x, labels, clim, slot, max_events=k)
             return out.onset, out.duration, out.peak, out.mean_intensity, out.censored
 
+        # float32 rounding of values of order 1 to 10
         assert_backends_agree(fn, x, labels, kinds=EAGER_KINDS, atol32=1e-6)
         assert_refuses_dataarrays(
             lambda x: fn(x, labels),
@@ -392,8 +406,22 @@ class TestEventErrors:
             out = event_errors(ours, theirs)
             return out.onset, out.duration, out.peak, out.mean_intensity, out.match
 
+        # float32 rounding of values of order 1 to 10
         assert_backends_agree(fn, x, y, *labels, kinds=EAGER_KINDS, atol32=1e-6)
         assert_traces(fn, x, y, *labels)
+
+    @pytest.mark.parametrize("any_event", [True, False])
+    def test_other_series(self, any_event: bool) -> None:
+        slot = np.ones(8, dtype=int)
+        flat = climatology(np.zeros(8), slot, n_slots=12)
+        x = np.asarray([0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        one = events(x, runs(x > 0, min_length=2), flat, slot)
+        two = Events(*(np.stack([getattr(one, f)] * 2) for f in EVENT_FIELDS))
+        if not any_event:
+            two = Events(*(getattr(two, f)[..., :0] for f in EVENT_FIELDS))
+        for pair in ((two, one), (one, two)):
+            with pytest.raises(ValidationError, match="of the same series"):
+                event_errors(*pair)
 
     def test_bad_overlap(self) -> None:
         ours = found(np.asarray([0.0, 1, 1, 0]))
