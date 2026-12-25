@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.15](https://github.com/jejjohnson/diagnostix/compare/v0.0.14...v0.0.15) (2026-12-25)
+
+
+### Features
+
+* **climate:** add percentile climatologies and the events of a series ([#132](https://github.com/jejjohnson/diagnostix/issues/132)) ([f807511](https://github.com/jejjohnson/diagnostix/commit/f8075118c58efe33bf0dc1feb05aff6dea202636)), refs [#123](https://github.com/jejjohnson/diagnostix/issues/123)
+* **skill:** add the coverage and PIT of a Gaussian forecast ([#130](https://github.com/jejjohnson/diagnostix/issues/130)) ([8868637](https://github.com/jejjohnson/diagnostix/commit/88686377fc6540f65b9c6523d2eec47989cbcc9d)), refs [#129](https://github.com/jejjohnson/diagnostix/issues/129)
+
 ## [0.0.14](https://github.com/jejjohnson/diagnostix/compare/v0.0.13...v0.0.14) (2026-12-22)
 
 
