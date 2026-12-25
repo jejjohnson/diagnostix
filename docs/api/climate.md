@@ -29,6 +29,31 @@ The grouping is static: slots and the base period are concrete, and under JAX on
 
 29 February has a quarter of the samples of its neighbours, and a quarter of their weight in the harmonic fit and in `smooth_climatology`.
 
+## Events
+
+A marine heatwave is a run of at least five days above the 90th percentile of the season, with gaps of up to two days bridged ([Hobday et al., 2016](https://doi.org/10.1016/j.pocean.2015.12.014)). `percentile_climatology` gives the threshold, `runs` labels the days of each event, `events` says what each was like, and `event_errors` compares a forecast's events with the reference's:
+
+```python
+from diagnostix.climate import (
+    event_errors,
+    events,
+    percentile_climatology,
+    runs,
+    smooth_climatology,
+)
+
+# sst, forecast: (T,), daily; the threshold and the mean of the same base period
+mean = smooth_climatology(climatology(sst, day, base=year < 2020), 31)
+p90 = smooth_climatology(percentile_climatology(sst, day, base=year < 2020), 31)
+threshold = p90.mean[day - 1]
+observed = events(sst, runs(sst > threshold), mean, day)
+predicted = events(forecast, runs(forecast > threshold), mean, day)
+# late onsets are positive; NaN where the forecast missed the event
+errors = event_errors(predicted, observed)
+```
+
+The intensity is measured from the mean climatology, not from the threshold. An event that touches an end of the record is `censored`: its onset or its end is not known. `runs` takes any state, so `runs(rain < 1.0, min_length=10, max_gap=0)` labels dry spells.
+
 ::: diagnostix.climate
     options:
       show_root_heading: false

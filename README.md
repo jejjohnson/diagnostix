@@ -38,7 +38,7 @@ Every module is built:
 | `kinematics` | velocity gradient, shear and curvature vorticity, advection, frontogenesis, ageostrophic velocity, geostrophic residual | [Wave 1](https://github.com/jejjohnson/diagnostix/issues/9), built |
 | `columns` | vertical derivative, N², lapse rate, column integrals, first crossings, mixed-layer depth, bulk Richardson number, boundary-layer height | [Wave 1](https://github.com/jejjohnson/diagnostix/issues/9), built |
 | `budgets` | control volumes, boundary fluxes, budgets and their residuals | [Wave 2](https://github.com/jejjohnson/diagnostix/issues/10), built |
-| `climate` | climatologies, anomalies, trends, running means | [Wave 2](https://github.com/jejjohnson/diagnostix/issues/10), built |
+| `climate` | climatologies, anomalies, trends, running means, events | [Wave 2](https://github.com/jejjohnson/diagnostix/issues/10), built |
 | `spectra` | power, isotropic, cross, rotary and wavelet spectra, coherence; spectral fluxes, slopes and scales | [Wave 3](https://github.com/jejjohnson/diagnostix/issues/11), built |
 | `eofs` | area-weighted EOFs, projection and reconstruction | [Wave 3](https://github.com/jejjohnson/diagnostix/issues/11), built |
 | `skill` | pointwise, ensemble, spectral and physical scores; the Diebold–Mariano statistic | [Wave 4](https://github.com/jejjohnson/diagnostix/issues/12), built |
