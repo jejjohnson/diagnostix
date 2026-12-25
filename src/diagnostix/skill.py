@@ -36,7 +36,12 @@ from diagnostix._src.skill.ensemble import (
     spread_skill,
     threshold_weighted_crps,
 )
-from diagnostix._src.skill.parametric import crps_gaussian, crps_quadrature
+from diagnostix._src.skill.parametric import (
+    coverage_gaussian,
+    crps_gaussian,
+    crps_quadrature,
+    pit_gaussian,
+)
 from diagnostix._src.skill.physical import (
     density_inversion_fraction,
     geostrophic_imbalance,
@@ -131,6 +136,7 @@ __all__ = [
     "correlation",
     "correlation_test",
     "coverage",
+    "coverage_gaussian",
     "critical_success_index",
     "crps",
     "crps_gaussian",
@@ -157,6 +163,7 @@ __all__ = [
     "odds_ratio_skill_score",
     "peirce_skill_score",
     "phase_shift_error",
+    "pit_gaussian",
     "probability_of_detection",
     "probability_of_false_detection",
     "psd_score",

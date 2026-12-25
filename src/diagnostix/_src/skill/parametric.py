@@ -9,12 +9,13 @@ from pipekit_array.arrays import floating_inputs
 from pipekit_array.kernels import elementwise
 
 from diagnostix._src.reduce import require_axis
+from diagnostix._src.skill.moments import Axis, paired_inputs
 from diagnostix._src.special import erf
 from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
 
 
-__all__ = ["crps_gaussian", "crps_quadrature"]
+__all__ = ["coverage_gaussian", "crps_gaussian", "crps_quadrature", "pit_gaussian"]
 
 
 @elementwise()
@@ -60,6 +61,119 @@ def crps_gaussian(mean: ArrayLike, std: ArrayLike, observed: ArrayLike) -> Any:
     shape = z * erf(xp, z / math.sqrt(2.0)) + 2.0 * density - 1.0 / math.sqrt(math.pi)
     score = xp.where(spread, safe * shape, xp.abs(y - mu))
     return xp.where(sigma >= 0.0, score, xp.full_like(score, xp.nan))
+
+
+@elementwise()
+def pit_gaussian(mean: ArrayLike, std: ArrayLike, observed: ArrayLike) -> Any:
+    """The probability integral transform of a Gaussian forecast.
+
+    p = Φ((y − μ)/σ), the probability the forecast gave to a value below the one
+    observed. Over many cases p is uniform on [0, 1] for an honest forecast. Its
+    histogram is U-shaped where σ is too small, a hump where it is too large, and
+    sloped where μ is biased.
+
+    σ is the spread of the observation, not only of the state: against an
+    instrument with noise it is (σ_state² + σ_noise²)^½.
+
+    Args:
+        mean: μ, in the unit of the field.
+        std: σ ≥ 0, in the same unit, broadcast against ``mean``.
+        observed: y, broadcast against both.
+
+    Returns:
+        p of each case, in [0, 1]: a NumPy array, or a DataArray where an argument
+        is one. For σ = 0 it is the step 0, ½ or 1 for y below, at or above μ, and
+        far in the tails it rounds to 0 or 1. NaN where σ < 0 or an argument is
+        NaN.
+
+    Raises:
+        BackendError: If an argument is of an unknown library.
+
+    References:
+        Gneiting, Balabdaoui and Raftery (2007), Probabilistic forecasts,
+        calibration and sharpness, Journal of the Royal Statistical Society B 69,
+        243–268.
+
+    Examples:
+        >>> pit_gaussian([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, -3.0, 3.0])
+        array([0.5, 0. , 1. ])
+        >>> round(float(pit_gaussian(1.0, 2.0, 3.0)), 12)  # Φ(1)
+        0.841344746069
+    """
+    xp, (mu, sigma, y) = floating_inputs(mean, std, observed)
+    mu, sigma, y = xp.broadcast_arrays(mu, sigma, y)
+    spread = sigma > 0.0
+    safe = xp.where(spread, sigma, xp.ones_like(sigma))
+    z = (y - mu) / safe
+    # 2Φ(z) − 1 = erf(z/√2), and its limit sign(y − μ) for σ = 0
+    central = xp.where(spread, erf(xp, z / math.sqrt(2.0)), xp.sign(y - mu))
+    pit = 0.5 * (1.0 + central)
+    return xp.where(sigma >= 0.0, pit, xp.full_like(pit, xp.nan))
+
+
+def coverage_gaussian(
+    mean: ArrayLike,
+    std: ArrayLike,
+    observed: ArrayLike,
+    *,
+    level: float = 0.9,
+    weights: ArrayLike | None = None,
+    valid: ArrayLike | None = None,
+    axis: Axis = None,
+) -> Any:
+    """The share of observations inside the central interval of a Gaussian forecast.
+
+    cov = ∑ w [|2p − 1| ≤ level] / ∑ w, with p = Φ((y − μ)/σ) of `pit_gaussian`,
+    which is the share with |y − μ| ≤ z σ for the z that holds ``level`` of a
+    standard normal. It is the level for an honest forecast, and less where σ is
+    too small. `coverage` is the same for an ensemble.
+
+    σ is the spread of the observation, not only of the state: against an
+    instrument with noise it is (σ_state² + σ_noise²)^½.
+
+    Args:
+        mean: μ, in the unit of the field.
+        std: σ ≥ 0, in the same unit, broadcast against ``mean``. For σ = 0 only
+            an observation equal to the mean is inside, below a level of 1.
+        observed: y, broadcast against both.
+        level: The probability of the interval, in (0, 1].
+        weights: w ≥ 0 of each case, broadcast; 1 if not given.
+        valid: Which cases to use (True = use), broadcast. A NaN or a σ < 0 in a
+            valid case gives NaN.
+        axis: The axis or axes of the cases to pool; every one if not given.
+
+    Returns:
+        The coverage, without the pooled axes. Its gradient is 0.
+
+    Raises:
+        BackendError: If an argument is a DataArray or of another library.
+        ValidationError: If ``level`` is not in (0, 1], or there is no such axis.
+        ValueError: If ``valid`` is not boolean.
+
+    Examples:
+        >>> y = [-2.0, -1.0, 0.0, 1.0]
+        >>> float(coverage_gaussian(0.0, 1.0, y, level=0.9))  # |y| ≤ 1.645
+        0.75
+        >>> float(coverage_gaussian(0.0, 1.0, y, level=0.5))  # |y| ≤ 0.674
+        0.25
+    """
+    if not 0.0 < level <= 1.0:
+        msg = f"'level' must be in (0, 1], got {level}"
+        raise ValidationError(msg)
+    given = () if weights is None else (weights,)
+    xp, (mu, sigma, y, *w) = floating_inputs(
+        mean, std, observed, *given, params=(valid,)
+    )
+    pit = pit_gaussian(mu, sigma, y)
+    # |2p − 1| ≤ level, and NaN where p is
+    hit = xp.where(
+        xp.abs(2.0 * pit - 1.0) <= level, xp.ones_like(pit), xp.zeros_like(pit)
+    )
+    inside = xp.where(xp.isnan(pit), xp.full_like(pit, xp.nan), hit)
+    _, inside, _, cells = paired_inputs(
+        inside, inside, w[0] if w else None, valid, axis
+    )
+    return cells.mean(inside)
 
 
 def crps_quadrature(
