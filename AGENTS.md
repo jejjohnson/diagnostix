@@ -17,7 +17,7 @@ The public API is the set of public modules below; private code lives in `src/di
 | `kinematics` | Velocity gradient, shear and curvature vorticity, advection, frontogenesis, ageostrophic velocity, geostrophic residual | now |
 | `columns` | Vertical derivative, N², lapse rate, column integrals, first crossings, mixed-layer depth, bulk Richardson number, boundary-layer height | now |
 | `budgets` | Control volumes, face and boundary fluxes, the flux divergence, region integrals, budgets and their residuals | now |
-| `climate` | Calendar days, climatologies, harmonic fits and smoothing, anomalies, linear trends, running means | now |
+| `climate` | Calendar days, climatologies, harmonic fits and smoothing, anomalies, linear trends, running means, percentile climatologies, events (runs, their properties and errors) | now |
 | `spectra` | Power, isotropic, cross, rotary and wavelet spectra, coherence, spectral fluxes, slopes and scales | now |
 | `eofs` | Area-weighted EOFs, projection and reconstruction | now |
 | `skill` | Pointwise, ensemble, spectral and physical scores, the Diebold–Mariano statistic | now |

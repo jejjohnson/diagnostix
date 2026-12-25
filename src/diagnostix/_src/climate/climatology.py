@@ -94,7 +94,7 @@ def climatology(
         >>> out.mean, out.count
         (array([ 2.,  6., nan]), array([2, 2, 0], dtype=int32))
     """
-    groups = _groups(slot, n_slots, base)
+    groups = slot_groups(slot, n_slots, base)
     return Climatology(
         mean=groups.mean(x, axis=axis, valid=valid),
         count=groups.count(x, axis=axis, valid=valid),
@@ -154,7 +154,7 @@ def harmonic_climatology(
             f"{n_harmonics}"
         )
         raise ValidationError(msg)
-    groups = _groups(slot, n_slots, base)
+    groups = slot_groups(slot, n_slots, base)
     sampled = np.count_nonzero(groups.member.any(axis=-1))
     if sampled < n_terms:
         msg = f"{n_terms} slots need data for {n_harmonics} harmonics, got {sampled}"
@@ -237,7 +237,7 @@ def check_slots_axis(values: Any, n_slots: int, axis: int) -> None:
         raise ValidationError(msg)
 
 
-def _groups(slot: ArrayLike, n_slots: int, base: ArrayLike | None) -> Groups:
+def slot_groups(slot: ArrayLike, n_slots: int, base: ArrayLike | None) -> Groups:
     """The samples of each slot that are in the base period."""
     if n_slots < 1:
         msg = f"'n_slots' must be at least 1, got {n_slots}"
