@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.16](https://github.com/jejjohnson/diagnostix/compare/v0.0.15...v0.0.16) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** gridax v0.4.11, geophysix v0.0.16, functax v0.0.23 and pipekit at pipekit-array-v0.3.6 ([#133](https://github.com/jejjohnson/diagnostix/issues/133)) ([de51c0a](https://github.com/jejjohnson/diagnostix/commit/de51c0a3a54b6bf1c74bb8be398d030e15de6946))
+
 ## [0.0.15](https://github.com/jejjohnson/diagnostix/compare/v0.0.14...v0.0.15) (2026-12-25)
 
 
