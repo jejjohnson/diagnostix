@@ -11,7 +11,7 @@ from jaxtyping import Float
 from pipekit_array.arrays import constants_like, floating_inputs, register_record
 
 from diagnostix._src.reduce import require_axis
-from diagnostix._src.skill.moments import root
+from diagnostix._src.skill.moments import ratio_or_inf, root
 from diagnostix._typing import ArrayLike
 from diagnostix.exceptions import ValidationError
 
@@ -127,7 +127,8 @@ def correlation_test(
 
     Returns:
         r, t and ν, without ``axis``. NaN where a series is constant, or a value
-        NaN.
+        NaN. t is ±∞ where r = ±1, and NaN where ν ≤ 0: too few effective
+        samples for a test.
 
     Raises:
         BackendError: If an argument is a DataArray or of another library.
@@ -153,12 +154,14 @@ def correlation_test(
         samples = effective_sample_size(x, y, axis=-1)
     if rank:
         x, y = _ranks(xp, x), _ranks(xp, y)
-    r = _pearson(xp, x, y)
+    # rounding can put r an ulp outside, where 1 − r² has the wrong sign
+    r = xp.clip(_pearson(xp, x, y), -1.0, 1.0)
     if not effective:
         samples = xp.full_like(r, float(n))
     dof = samples - 2.0
     # t = r (ν / (1 − r²))^½
-    statistic = r * root(xp, dof / ((1.0 - r) * (1.0 + r)))
+    statistic = r * root(xp, ratio_or_inf(xp, dof, (1.0 - r) * (1.0 + r)))
+    statistic = xp.where(dof > 0, statistic, xp.full_like(statistic, xp.nan))
     return CorrelationTest(correlation=r, statistic=statistic, degrees_of_freedom=dof)
 
 
