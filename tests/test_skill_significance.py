@@ -147,6 +147,26 @@ class TestCorrelationTest:
         assert np.isnan(out.correlation)
         assert np.isnan(out.statistic)
 
+    def test_a_perfect_correlation(self) -> None:
+        # some of these r round to 1 + 1 ulp
+        x = np.random.default_rng(13).normal(size=(200, 12))
+        out = correlation_test(x, 1.7 * x)
+        assert np.all(out.correlation <= 1.0)
+        assert np.all(out.statistic > 1e6)
+        assert np.all(correlation_test(x, -1.7 * x).statistic < -1e6)
+        assert correlation_test([1.0, 2.0, 3.0], [2.0, 4.0, 6.0]).statistic == np.inf
+
+    def test_too_few_effective_samples(self) -> None:
+        trend = np.arange(20.0)
+        out = correlation_test(trend, trend + np.cos(trend), effective=True)
+        assert float(out.degrees_of_freedom) < 0.0
+        assert float(out.correlation) > 0.9
+        assert np.isnan(out.statistic)
+
+    def test_the_statistic_has_a_gradient(self) -> None:
+        x, y = np.random.default_rng(3).normal(size=(2, 8))
+        assert_grad_matches_fd(lambda a: correlation_test(a, y).statistic, x)
+
     @pytest.mark.slow
     @pytest.mark.parametrize("effective", [False, True])
     @pytest.mark.parametrize("rank", [False, True])
