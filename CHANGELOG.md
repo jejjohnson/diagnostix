@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.17](https://github.com/jejjohnson/diagnostix/compare/v0.0.16...v0.0.17) (2026-12-29)
+
+
+### Bug Fixes
+
+* **skill:** right sign of t for a perfect correlation, nan without samples ([#135](https://github.com/jejjohnson/diagnostix/issues/135)) ([cf1eeeb](https://github.com/jejjohnson/diagnostix/commit/cf1eeeb60994fcd362ad3d53e4cc04866000595b))
+
 ## [0.0.16](https://github.com/jejjohnson/diagnostix/compare/v0.0.15...v0.0.16) (2026-12-26)
 
 
